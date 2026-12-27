@@ -261,31 +261,57 @@ local function hookIconFrame(button, category)
     end)
     hooksecurefunc(icon, "SetVertexColor", function(selfIcon, r, g, b)
         local st = iconMosaics[selfIcon]
-        if not st then return end
-        st.vr = AIO.SafeNumber(r, 1) or 1
-        st.vg = AIO.SafeNumber(g, 1) or 1
-        st.vb = AIO.SafeNumber(b, 1) or 1
+        if not st or not st.active then return end
+        local nr = AIO.SafeNumber(r, 1) or 1
+        local ng = AIO.SafeNumber(g, 1) or 1
+        local nb = AIO.SafeNumber(b, 1) or 1
+        -- CRITICAL PERF: Blizzard calls SetVertexColor(1,1,1) on every energy/range tick in combat!
+        -- Bail immediately when color hasn't actually changed.
+        if math.abs(nr - (st.vr or 1)) < 0.02 and math.abs(ng - (st.vg or 1)) < 0.02 and math.abs(nb - (st.vb or 1)) < 0.02 then
+            return
+        end
+        st.vr, st.vg, st.vb = nr, ng, nb
         applyMosaicColor(st)
     end)
     if icon.SetDesaturated then
         hooksecurefunc(icon, "SetDesaturated", function(selfIcon, d)
             local st = iconMosaics[selfIcon]
-            if not st then return end
-            st.desat = (AIO.Readable(d) == true or AIO.SafeNumber(d, 0) == 1)
+            if not st or not st.active then return end
+            local nd = (AIO.Readable(d) == true or AIO.SafeNumber(d, 0) == 1)
+            if nd == (st.desat == true) then return end
+            st.desat = nd
             applyMosaicColor(st)
         end)
     end
 end
 
-local refreshPending = false
-local function scheduleRefresh(forceLayout)
-    if refreshPending and not forceLayout then return end
-    refreshPending = true
-    C_Timer.After(0.03, function()
-        refreshPending = false
+local pendingCats = {}
+local refreshScheduled = false
+local function scheduleRefresh(category, forceLayout)
+    if category then
+        pendingCats[category] = true
+    else
+        pendingCats.actionbar = true
+        pendingCats.cooldowns = true
+        pendingCats.buffs = true
+    end
+    if refreshScheduled and not forceLayout then return end
+    refreshScheduled = true
+    C_Timer.After(0.08, function()
+        refreshScheduled = false
+        local doAB = pendingCats.actionbar
+        local doCD = pendingCats.cooldowns
+        local doBF = pendingCats.buffs
+        pendingCats.actionbar = nil
+        pendingCats.cooldowns = nil
+        pendingCats.buffs = nil
         for i = 1, #trackedEntries do
             local e = trackedEntries[i]
-            updateIconEntry(e.button, e.icon, e.category, forceLayout)
+            if (e.category == "actionbar" and doAB)
+                or (e.category == "cooldowns" and doCD)
+                or (e.category == "buffs" and doBF) then
+                updateIconEntry(e.button, e.icon, e.category, forceLayout)
+            end
         end
     end)
 end
@@ -322,8 +348,9 @@ local function scanCooldownViewers()
                 for _, method in ipairs({ "RefreshLayout", "Layout", "OnAcquireItemFrame", "UpdateLayout" }) do
                     if type(viewer[method]) == "function" then
                         hooksecurefunc(viewer, method, function()
+                            if not isCategoryEnabled("cooldowns") then return end
                             scanCooldownViewers()
-                            scheduleRefresh(false)
+                            scheduleRefresh("cooldowns", false)
                         end)
                     end
                 end
@@ -351,8 +378,9 @@ local function scanBuffFrames()
                 for _, method in ipairs({ "Update", "UpdateAuras", "UpdateAuraButtons" }) do
                     if type(container[method]) == "function" then
                         hooksecurefunc(container, method, function()
+                            if not isCategoryEnabled("buffs") then return end
                             scanBuffFrames()
-                            scheduleRefresh(false)
+                            scheduleRefresh("buffs", false)
                         end)
                     end
                 end
@@ -387,27 +415,30 @@ end
 function ABF:Init()
     scanAll()
 
-    local evs = {
-        "PLAYER_ENTERING_WORLD",
+    local abEvs = {
         "ACTIONBAR_SLOT_CHANGED",
         "ACTIONBAR_PAGE_CHANGED",
         "UPDATE_BONUS_ACTIONBAR",
         "UPDATE_SHAPESHIFT_FORM",
         "UPDATE_STEALTH",
         "PET_BAR_UPDATE",
-        "SPELLS_CHANGED",
     }
-    for i = 1, #evs do
-        AIO:RegisterEvent(evs[i], function()
-            scanAll()
-            scheduleRefresh(false)
+    for i = 1, #abEvs do
+        AIO:RegisterEvent(abEvs[i], function()
+            if isCategoryEnabled("actionbar") then
+                scheduleRefresh("actionbar", false)
+            end
         end)
     end
 
+    AIO:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+        scanAll()
+        scheduleRefresh(nil, false)
+    end)
+
     AIO:RegisterEvent("UNIT_AURA", function(_, unit)
-        if unit == "player" then
-            scanBuffFrames()
-            scheduleRefresh(false)
+        if unit == "player" and isCategoryEnabled("buffs") then
+            scheduleRefresh("buffs", false)
         end
     end)
 
