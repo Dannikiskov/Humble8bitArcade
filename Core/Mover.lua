@@ -5,6 +5,7 @@ AIO.Mover = Mover
 
 Mover.Frames = {}
 Mover.Order = {}
+Mover.LockedFrames = {}
 Mover.Unlocked = false
 Mover.GridSize = 16
 Mover.Selected = nil
@@ -40,7 +41,7 @@ end
 local function restoreOrigPosition(entry)
     if not entry or not entry.frame or not entry.keepDefaultPosition then return end
     AIO:DeferOutOfCombat("mover_reset_" .. entry.key, function()
-        entry.frame._aioMoverLock = true
+        Mover.LockedFrames[entry.frame] = true
         if entry.origPoints and #entry.origPoints > 0 then
             entry.frame:ClearAllPoints()
             for i = 1, #entry.origPoints do
@@ -50,7 +51,7 @@ local function restoreOrigPosition(entry)
         elseif entry.onReset then
             pcall(entry.onReset, entry.frame)
         end
-        entry.frame._aioMoverLock = nil
+        Mover.LockedFrames[entry.frame] = nil
         if entry.onMoved then pcall(entry.onMoved, entry.frame) end
         Mover:ApplyOne(entry.key)
     end)
@@ -338,10 +339,10 @@ function Mover:ApplyOne(key)
             local pos = saved or entry.defaultPoint
             local p1, p2 = pos[1] or "CENTER", pos[2] or "CENTER"
             x, y = pos[3] or 0, pos[4] or 0
-            entry.frame._aioMoverLock = true
+            Mover.LockedFrames[entry.frame] = true
             entry.frame:ClearAllPoints()
             entry.frame:SetPoint(p1, UIParent, p2, x, y)
-            entry.frame._aioMoverLock = nil
+            Mover.LockedFrames[entry.frame] = nil
             if entry.onMoved then pcall(entry.onMoved, entry.frame) end
         else
             captureOrigPoints(entry)

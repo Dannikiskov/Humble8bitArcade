@@ -1312,7 +1312,6 @@ function CFG:Init()
             end)
             if ok and btn then
                 gameMenuBtn = btn
-                positionGameMenuButton(gm, btn)
                 C_Timer.After(0, function()
                     if gameMenuBtn == btn and btn:IsShown() then
                         positionGameMenuButton(gm, btn)

@@ -1614,51 +1614,50 @@ function UF:HideBlizzardFrames()
     if TargetFrame and TargetFrame.totFrame then AIO:SoftHideFrame(TargetFrame.totFrame) end
     if FocusFrame and FocusFrame.totFrame then AIO:SoftHideFrame(FocusFrame.totFrame) end
 
-    -- Keep Blizzard's default Player, Target & Focus castbars 100% visible even while parent frames have alpha 0!
-    local function preserveCastbar(cb, reparentToUI)
+    -- Keep Blizzard's default Player, Target & Focus castbars 100% visible without writing ANY tainting fields onto Blizzard EditMode frames!
+    local preservedCastbars = {}
+    local castbarMoverReg = {}
+    local castbarPosGuarded = {}
+    local castbarMoverLock = {}
+    local castbarPosQueued = {}
+
+    local function preserveCastbar(cb)
         if not cb then return end
-        if reparentToUI and not InCombatLockdown() then
-            local par = cb.GetParent and cb:GetParent()
-            if par and par ~= UIParent then
-                pcall(cb.SetParent, cb, UIParent)
-            end
-        end
+        if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
         if cb.SetIgnoreParentAlpha then pcall(cb.SetIgnoreParentAlpha, cb, true) end
         if cb.SetIgnoreParentScale then pcall(cb.SetIgnoreParentScale, cb, true) end
         if cb.SetAlpha then pcall(cb.SetAlpha, cb, 1) end
-        if not cb._aioCastbarPreserved and cb.HookScript then
-            cb._aioCastbarPreserved = true
+        if not preservedCastbars[cb] and cb.HookScript then
+            preservedCastbars[cb] = true
             cb:HookScript("OnShow", function(self)
+                if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
                 if self.SetIgnoreParentAlpha then pcall(self.SetIgnoreParentAlpha, self, true) end
                 if self.SetAlpha then pcall(self.SetAlpha, self, 1) end
             end)
         end
     end
     local function preserveAllCastbars()
+        if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
         local playerCB = _G.PlayerCastingBarFrame or _G.CastingBarFrame
-        preserveCastbar(_G.PlayerCastingBarFrame, true)
-        preserveCastbar(_G.CastingBarFrame, true)
+        preserveCastbar(_G.PlayerCastingBarFrame)
+        preserveCastbar(_G.CastingBarFrame)
         if playerCB and playerCB.SetScale and not InCombatLockdown() then
             pcall(playerCB.SetScale, playerCB, (AIO.db and AIO.db.unitFrames and AIO.db.unitFrames.castbarScale) or 1.0)
         end
-        preserveCastbar(_G.OverlayPlayerCastingBarFrame, false)
-        preserveCastbar(_G.TargetFrameSpellBar, false)
-        preserveCastbar(_G.FocusFrameSpellBar, false)
-        preserveCastbar(TargetFrame and TargetFrame.spellbar, false)
-        preserveCastbar(FocusFrame and FocusFrame.spellbar, false)
+        preserveCastbar(_G.OverlayPlayerCastingBarFrame)
+        preserveCastbar(_G.TargetFrameSpellBar)
+        preserveCastbar(_G.FocusFrameSpellBar)
+        preserveCastbar(TargetFrame and TargetFrame.spellbar)
+        preserveCastbar(FocusFrame and FocusFrame.spellbar)
 
-        -- Allow moving the default Player Castbar directly inside /h8buf move!
-        if playerCB and AIO.Mover and not playerCB._aioMoverRegistered then
-            playerCB._aioMoverRegistered = true
-            playerCB.ignoreFramePositionManager = true
-            if playerCB.SetAttachedToPlayerFrame then
-                pcall(playerCB.SetAttachedToPlayerFrame, playerCB, false)
-            end
+        -- Allow moving the default Player Castbar inside /h8a move without mutating Blizzard EditMode attributes!
+        if playerCB and AIO.Mover and not castbarMoverReg[playerCB] then
+            castbarMoverReg[playerCB] = true
             AIO.Mover:Register("DefaultCastbar", playerCB, "Player Castbar", { "CENTER", "CENTER", 0, -220 }, {
                 keepDefaultPosition = true,
             })
-            if not playerCB._aioCastbarPosGuard then
-                playerCB._aioCastbarPosGuard = true
+            if not castbarPosGuarded[playerCB] then
+                castbarPosGuarded[playerCB] = true
                 local function applyCastbarPosNow()
                     if not (AIO.db and AIO.db.movers and AIO.db.movers.DefaultCastbar) then return end
                     if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
@@ -1670,19 +1669,19 @@ function UF:HideBlizzardFrames()
                         return
                     end
                     local pt = AIO.db.movers.DefaultCastbar
-                    playerCB._aioMoverLock = true
+                    castbarMoverLock[playerCB] = true
                     pcall(playerCB.ClearAllPoints, playerCB)
                     pcall(playerCB.SetPoint, playerCB, pt[1], UIParent, pt[2], pt[3], pt[4])
-                    playerCB._aioMoverLock = nil
+                    castbarMoverLock[playerCB] = nil
                 end
                 local function guardCastbarPos(selfCB)
-                    if selfCB._aioMoverLock then return end
+                    if castbarMoverLock[selfCB] or (AIO.Mover and AIO.Mover.LockedFrames and AIO.Mover.LockedFrames[selfCB]) then return end
                     if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
                     if not (AIO.db and AIO.db.movers and AIO.db.movers.DefaultCastbar) then return end
-                    if selfCB._aioPosQueued then return end
-                    selfCB._aioPosQueued = true
+                    if castbarPosQueued[selfCB] then return end
+                    castbarPosQueued[selfCB] = true
                     C_Timer.After(0, function()
-                        selfCB._aioPosQueued = nil
+                        castbarPosQueued[selfCB] = nil
                         applyCastbarPosNow()
                     end)
                 end
@@ -1699,7 +1698,9 @@ function UF:HideBlizzardFrames()
     preserveAllCastbars()
     C_Timer.After(0.5, preserveAllCastbars)
     if EventRegistry and EventRegistry.RegisterCallback then
-        pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Exit", preserveAllCastbars)
+        pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Exit", function()
+            C_Timer.After(0.1, preserveAllCastbars)
+        end)
     end
 end
 

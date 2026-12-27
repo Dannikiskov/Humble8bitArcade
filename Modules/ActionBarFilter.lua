@@ -31,6 +31,8 @@ local COOLDOWN_VIEWER_NAMES = {
 
 local hookedIcons = {} -- [iconTex] = true
 local hookedContainers = {} -- [containerFrame] = true
+local iconMosaics = {} -- [iconTex] = state table (never writes custom fields onto Blizzard textures!)
+local iconSuppressAlpha = {} -- [iconTex] = true
 local trackedEntries = {} -- list of { button = b, icon = iconTex, category = cat }
 
 local function isCategoryEnabled(category)
@@ -83,7 +85,7 @@ end
 
 local function hideIconMosaic(icon)
     if not icon then return end
-    local st = icon._h8aIconMosaic
+    local st = iconMosaics[icon]
     if st then
         for i = 1, #st.tiles do
             st.tiles[i]:Hide()
@@ -91,9 +93,9 @@ local function hideIconMosaic(icon)
         if st.scan then st.scan:Hide() end
         st.active = false
     end
-    icon._h8aSuppressAlpha = true
+    iconSuppressAlpha[icon] = true
     pcall(icon.SetAlpha, icon, 1)
-    icon._h8aSuppressAlpha = nil
+    iconSuppressAlpha[icon] = nil
 end
 
 local function applyMosaicColor(st)
@@ -137,7 +139,7 @@ local function updateIconEntry(button, icon, category, forceLayout)
     local total = gridN * gridN
 
     local host = (icon.GetParent and icon:GetParent()) or button
-    local st = icon._h8aIconMosaic
+    local st = iconMosaics[icon]
     if not st then
         st = {
             tiles = {},
@@ -152,7 +154,7 @@ local function updateIconEntry(button, icon, category, forceLayout)
             active = false,
             category = category,
         }
-        icon._h8aIconMosaic = st
+        iconMosaics[icon] = st
     else
         st.category = category
     end
@@ -220,9 +222,9 @@ local function updateIconEntry(button, icon, category, forceLayout)
     end
 
     -- Hide original smooth icon via alpha=0 (keeps Blizzard's IsShown() logic 100% intact!)
-    icon._h8aSuppressAlpha = true
+    iconSuppressAlpha[icon] = true
     pcall(icon.SetAlpha, icon, 0)
-    icon._h8aSuppressAlpha = nil
+    iconSuppressAlpha[icon] = nil
 
     st.active = true
     applyMosaicColor(st)
@@ -246,19 +248,19 @@ local function hookIconFrame(button, category)
         hideIconMosaic(icon)
     end)
     hooksecurefunc(icon, "SetAlpha", function(selfIcon, a)
-        if selfIcon._h8aSuppressAlpha then return end
-        local st = selfIcon._h8aIconMosaic
+        if iconSuppressAlpha[selfIcon] then return end
+        local st = iconMosaics[selfIcon]
         if st and st.active and isCategoryEnabled(category) then
             local num = AIO.SafeNumber(a, 1)
             if num and num > 0 then
-                selfIcon._h8aSuppressAlpha = true
+                iconSuppressAlpha[selfIcon] = true
                 pcall(selfIcon.SetAlpha, selfIcon, 0)
-                selfIcon._h8aSuppressAlpha = nil
+                iconSuppressAlpha[selfIcon] = nil
             end
         end
     end)
     hooksecurefunc(icon, "SetVertexColor", function(selfIcon, r, g, b)
-        local st = selfIcon._h8aIconMosaic
+        local st = iconMosaics[selfIcon]
         if not st then return end
         st.vr = AIO.SafeNumber(r, 1) or 1
         st.vg = AIO.SafeNumber(g, 1) or 1
@@ -267,7 +269,7 @@ local function hookIconFrame(button, category)
     end)
     if icon.SetDesaturated then
         hooksecurefunc(icon, "SetDesaturated", function(selfIcon, d)
-            local st = selfIcon._h8aIconMosaic
+            local st = iconMosaics[selfIcon]
             if not st then return end
             st.desat = (AIO.Readable(d) == true or AIO.SafeNumber(d, 0) == 1)
             applyMosaicColor(st)

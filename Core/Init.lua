@@ -273,13 +273,23 @@ local function disableMouseRecursive(frame, depth)
     end
 end
 
+local softHiddenFrames = {}
+local suppressAlphaHook = {}
+
 function AIO:SoftHideFrame(frame, hideVisualsOnly)
-    if not frame or frame._aioSoftHidden then return end
-    frame._aioSoftHidden = true
+    if not frame or softHiddenFrames[frame] then return end
+    softHiddenFrames[frame] = true
+
+    local function isEditModeOpen()
+        return _G.EditModeManagerFrame and _G.EditModeManagerFrame:IsShown()
+    end
 
     local function apply()
+        if isEditModeOpen() then return end
         if frame.SetAlpha then
+            suppressAlphaHook[frame] = true
             pcall(frame.SetAlpha, frame, 0)
+            suppressAlphaHook[frame] = nil
         end
         if not hideVisualsOnly and not InCombatLockdown() then
             if frame.EnableMouse then pcall(frame.EnableMouse, frame, false) end
@@ -290,22 +300,22 @@ function AIO:SoftHideFrame(frame, hideVisualsOnly)
     apply()
     if frame.SetAlpha then
         hooksecurefunc(frame, "SetAlpha", function(self, alpha)
-            if self._aioSoftHidden and not self._aioSuppressAlphaHook then
+            if softHiddenFrames[self] and not suppressAlphaHook[self] and not isEditModeOpen() then
                 local a = AIO.SafeNumber(alpha, nil)
                 if a == nil or a > 0 then
-                    self._aioSuppressAlphaHook = true
+                    suppressAlphaHook[self] = true
                     pcall(self.SetAlpha, self, 0)
-                    self._aioSuppressAlphaHook = nil
+                    suppressAlphaHook[self] = nil
                 end
             end
         end)
     end
     if frame.Show then
         hooksecurefunc(frame, "Show", function(self)
-            if self._aioSoftHidden then
-                self._aioSuppressAlphaHook = true
+            if softHiddenFrames[self] and not isEditModeOpen() then
+                suppressAlphaHook[self] = true
                 pcall(self.SetAlpha, self, 0)
-                self._aioSuppressAlphaHook = nil
+                suppressAlphaHook[self] = nil
             end
         end)
     end
