@@ -8,7 +8,7 @@
 ## SavedVariables: Humble8BitArcadeDB
 ## SavedVariablesPerCharacter: Humble8BitArcadeCharDB
 ## IconTexture: Interface\AddOns\Humble8BitArcade\Media\Logo_AIO
-## X-Curse-Project-ID: 0000000
+## X-Curse-Project-ID: 1910664
 
 # Core Engine
 Core\Init.lua
