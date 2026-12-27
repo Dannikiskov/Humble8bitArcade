@@ -1,0 +1,353 @@
+local _, AIO = ...
+
+AIO.Defaults = {
+    general = {
+        theme = "ClassicWoW8Bit",
+        barTexture = "Bar_Pixel_Tactile",
+        stoneTexture = true,
+        fontMode = "PixelRPG", -- "PixelRPG", "ArcadeBold", "Classic"
+        globalPixelFont = false, -- Standalone Unit Frames: NEVER override Blizzard global UI fonts!
+        monochromeFont = true,
+        scanlines = true,
+        fullScreenCRT = false,
+        fontSizeScale = 1.0,
+        panelAlpha = 1.0,
+        showShadows = true,
+        ornateCorners = true,
+        rpHeraldry = true,
+        gameMenuButton = true,
+        debug = false,
+    },
+    fx = {
+        hitFlash        = true,
+        sparkleBursts   = true,
+        livingPortraits = true,
+        animatedSparks  = true,
+        comboFlames     = true,
+        targetBlink     = true,
+        typewriter      = true,
+        menuPop         = true,
+    },
+    unitFrames = {
+        enabled = true,
+        hideBlizzard = true,
+        classColorHealth = false,
+        showPowerBar = true,
+        smoothBars = true,
+        damageTrail = true,
+        portraitStyle = "Pixel", -- "Pixel" (8-Bit Class/Monster Sprite), "3D", "2D", "Off"
+        portrait2DFilter = "TruePixel", -- "TruePixel", "GameBoy", "RetroWash", "CRTColor", "Clean"
+        portraitPixelRes = 12, -- 8, 12, or 16 true pixel mosaic resolution
+        classicMedallion = true,
+        showEliteDragon = true,
+        showPixelHearts = true,
+        showLowHealthVignette = true,
+        lowHealthThreshold = 0.30,
+        scale = 1.0,
+        secondaryScale = 1.0, -- TargetTarget & Focus
+        castbarScale = 1.0,
+        portraitRingScale = 1.0,
+        portraitRingX = 0,
+        portraitRingY = 0,
+        levelFontSize = 9,
+        levelBadgeX = 0,
+        levelBadgeY = 0,
+        player = { width = 258, height = 52, powerHeight = 13, fontSize = 12, classPowerHeight = 10, showClassPower = true },
+        target = { width = 258, height = 52, powerHeight = 13, fontSize = 12, showAuras = true },
+        targettarget = { enabled = true, width = 142, height = 30 },
+        focus = { enabled = true, width = 196, height = 38 },
+    },
+    combatText = {
+        enabled = true,
+        preset = "CrispPop",
+        worldTextScale = 1.38,
+        showDamage = true,
+        showPeriodic = true,
+        showHealing = true,
+        showPetDamage = true,
+        floatMode = 1,
+        directionalScale = 0.0,
+        showEventFeed = true,
+        showCombatBanners = true,
+        showLowResourceAlerts = true,
+        damageRace = true,
+        raceScale = 1.0,
+        hideBlizzWorldText = true,
+    },
+    nameplates = {
+        enabled = true,
+        fontSize = 11,
+        damageTrail = true,
+        targetArrows = true,
+        targetBlink = true,
+        skinCastbar = true,
+        globalScale = 1.0,
+        selectedScale = 1.15,
+    },
+    actionBarFilter = {
+        enabled = true,         -- Action Bars toggle
+        cooldownManager = true, -- Native Blizzard Cooldown Manager toggle
+        buffs = true,           -- Native Blizzard Player Buffs & Debuffs toggle
+        pixelRes = 12,          -- 8, 12, or 16 true pixel mosaic resolution
+        filter = "TruePixel",   -- "TruePixel", "GameBoy", "RetroWash", "CRTColor"
+    },
+    movers = {},
+}
+
+local function deepCopy(src)
+    if type(src) ~= "table" then return src end
+    local dst = {}
+    for k, v in pairs(src) do
+        dst[k] = deepCopy(v)
+    end
+    return dst
+end
+
+local function mergeDefaults(dst, defaults)
+    if type(dst) ~= "table" then dst = {} end
+    for k, v in pairs(defaults) do
+        if type(v) == "table" then
+            if type(dst[k]) ~= "table" then
+                dst[k] = deepCopy(v)
+            else
+                mergeDefaults(dst[k], v)
+            end
+        elseif dst[k] == nil then
+            dst[k] = v
+        end
+    end
+    return dst
+end
+
+function AIO:InitDatabase()
+    if type(Humble8BitArcadeDB) ~= "table" then
+        Humble8BitArcadeDB = {}
+    end
+    if type(Humble8BitArcadeCharDB) ~= "table" then
+        Humble8BitArcadeCharDB = {}
+    end
+
+    if (not Humble8BitArcadeDB._migratedFromUF) and type(AIO._LegacyArcadeDB) == "table" and AIO._LegacyArcadeDB.profiles then
+        Humble8BitArcadeDB = deepCopy(AIO._LegacyArcadeDB)
+        Humble8BitArcadeDB._migratedFromUF = true
+        if type(AIO._LegacyArcadeCharDB) == "table" and AIO._LegacyArcadeCharDB.profileName then
+            Humble8BitArcadeCharDB = deepCopy(AIO._LegacyArcadeCharDB)
+        end
+    end
+
+    if not Humble8BitArcadeDB.profiles then
+        Humble8BitArcadeDB.profiles = {
+            Default = deepCopy(AIO.Defaults),
+        }
+    end
+    if not Humble8BitArcadeCharDB.profileName then
+        Humble8BitArcadeCharDB.profileName = "Default"
+    end
+
+    local pname = Humble8BitArcadeCharDB.profileName
+    if not Humble8BitArcadeDB.profiles[pname] then
+        Humble8BitArcadeDB.profiles[pname] = deepCopy(AIO.Defaults)
+    end
+
+    Humble8BitArcadeDB.profiles[pname] = mergeDefaults(Humble8BitArcadeDB.profiles[pname], AIO.Defaults)
+    -- Standalone guarantee: never override Blizzard's global UI fonts
+    Humble8BitArcadeDB.profiles[pname].general.globalPixelFont = false
+    if type(Humble8BitArcadeDB.scoreboard) ~= "table" then
+        Humble8BitArcadeDB.scoreboard = {}
+    end
+    AIO.db = Humble8BitArcadeDB.profiles[pname]
+    AIO.charDB = Humble8BitArcadeCharDB
+end
+
+function AIO:GetScoreboard()
+    if type(Humble8BitArcadeDB) ~= "table" then Humble8BitArcadeDB = {} end
+    if type(Humble8BitArcadeDB.scoreboard) ~= "table" then Humble8BitArcadeDB.scoreboard = {} end
+    return Humble8BitArcadeDB.scoreboard
+end
+
+function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken)
+    if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false end
+    score = math.floor(tonumber(score) or 0)
+    if score <= 0 then return false end
+    local hits = (type(hitsTaken) == "number") and math.max(0, math.floor(hitsTaken)) or nil
+    local cleanDur = (type(durationSec) == "number" and durationSec >= 0) and math.max(0.1, durationSec) or nil
+
+    local sb = self:GetScoreboard()
+    local entry = sb[enemyName]
+    local isNewRecord = false
+    if not entry then
+        entry = {
+            name = enemyName,
+            bestScore = score,
+            bestRank = peakRank or "C",
+            kills = isKill and 1 or 0,
+            fastestSec = (isKill and cleanDur) or nil,
+            minHitsTaken = (isKill and hits) or nil,
+            maxHitsTaken = hits,
+            lastScore = score,
+            lastDate = date and date("%m/%d") or "",
+        }
+        sb[enemyName] = entry
+        isNewRecord = true
+    else
+        if score > (entry.bestScore or 0) then
+            entry.bestScore = score
+            entry.bestRank = peakRank or entry.bestRank or "C"
+            isNewRecord = true
+        end
+        if hits ~= nil and (entry.maxHitsTaken == nil or hits > entry.maxHitsTaken) then
+            entry.maxHitsTaken = hits
+        end
+        if isKill then
+            entry.kills = (entry.kills or 0) + 1
+            if cleanDur and (not entry.fastestSec or cleanDur < entry.fastestSec) then
+                entry.fastestSec = cleanDur
+            end
+            if hits ~= nil and (entry.minHitsTaken == nil or hits < entry.minHitsTaken) then
+                entry.minHitsTaken = hits
+            end
+        end
+        entry.lastScore = score
+        entry.lastDate = date and date("%m/%d") or ""
+    end
+    AIO:FireCallback("SCOREBOARD_UPDATED")
+    return isNewRecord, entry
+end
+
+function AIO:RecordEnemyLoot(enemyName, itemName, itemLink, copperVal, quality)
+    if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false end
+    copperVal = math.floor(tonumber(copperVal) or 0)
+    if copperVal <= 0 or not itemName or itemName == "" then return false end
+
+    local sb = self:GetScoreboard()
+    local entry = sb[enemyName]
+    if not entry then
+        entry = {
+            name = enemyName,
+            bestScore = 0,
+            bestRank = "C",
+            kills = 0,
+        }
+        sb[enemyName] = entry
+    end
+    if copperVal > (entry.bestLootValue or 0) then
+        entry.bestLootValue = copperVal
+        entry.bestLootName = itemName
+        entry.bestLootLink = itemLink
+        entry.bestLootQuality = tonumber(quality) or 1
+        AIO:FireCallback("SCOREBOARD_UPDATED")
+        return true
+    end
+    return false
+end
+
+function AIO:ClearScoreboard()
+    if type(Humble8BitArcadeDB) == "table" then
+        Humble8BitArcadeDB.scoreboard = {}
+    end
+    AIO:FireCallback("SCOREBOARD_UPDATED")
+end
+
+function AIO:GetProfileName()
+    return (AIO.charDB and AIO.charDB.profileName) or "Default"
+end
+
+function AIO:GetProfileList()
+    local list = {}
+    if Humble8BitArcadeDB and Humble8BitArcadeDB.profiles then
+        for name in pairs(Humble8BitArcadeDB.profiles) do
+            list[#list + 1] = name
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+function AIO:CreateProfile(name, cloneCurrent)
+    name = strtrim(tostring(name or ""))
+    if name == "" then
+        AIO:Print("|cFFFF5555Enter a valid profile name.|r")
+        return false
+    end
+    if Humble8BitArcadeDB.profiles[name] then
+        AIO:Print("Profile |cFFFFFFFF" .. name .. "|r already exists — switching to it.")
+        self:SwitchProfile(name)
+        return true
+    end
+    if cloneCurrent and AIO.db then
+        Humble8BitArcadeDB.profiles[name] = mergeDefaults(deepCopy(AIO.db), AIO.Defaults)
+    else
+        Humble8BitArcadeDB.profiles[name] = deepCopy(AIO.Defaults)
+    end
+    Humble8BitArcadeCharDB.profileName = name
+    AIO.db = Humble8BitArcadeDB.profiles[name]
+    AIO:RefreshAll()
+    AIO:Print("Created and activated profile: |cFFFFFFFF" .. name .. "|r")
+    return true
+end
+
+function AIO:SwitchProfile(name)
+    if not name or name == "" then return end
+    if not Humble8BitArcadeDB.profiles[name] then
+        Humble8BitArcadeDB.profiles[name] = deepCopy(AIO.Defaults)
+    else
+        Humble8BitArcadeDB.profiles[name] = mergeDefaults(Humble8BitArcadeDB.profiles[name], AIO.Defaults)
+    end
+    Humble8BitArcadeCharDB.profileName = name
+    AIO.db = Humble8BitArcadeDB.profiles[name]
+    AIO:RefreshAll()
+    AIO:Print("Switched to profile: |cFFFFFFFF" .. name .. "|r")
+end
+
+function AIO:CopyProfile(sourceName)
+    if not Humble8BitArcadeDB.profiles[sourceName] then return end
+    local cur = AIO:GetProfileName()
+    if cur == sourceName then return end
+    Humble8BitArcadeDB.profiles[cur] = mergeDefaults(deepCopy(Humble8BitArcadeDB.profiles[sourceName]), AIO.Defaults)
+    AIO.db = Humble8BitArcadeDB.profiles[cur]
+    AIO:RefreshAll()
+    AIO:Print("Copied settings from |cFFFFFFFF" .. sourceName .. "|r into |cFFFFFFFF" .. cur .. "|r.")
+end
+
+function AIO:DeleteProfile(name)
+    if not name or name == "Default" then
+        AIO:Print("|cFFFF5555Cannot delete the Default profile.|r")
+        return false
+    end
+    if not Humble8BitArcadeDB.profiles[name] then return false end
+    if AIO:GetProfileName() == name then
+        Humble8BitArcadeCharDB.profileName = "Default"
+        AIO.db = mergeDefaults(Humble8BitArcadeDB.profiles.Default, AIO.Defaults)
+    end
+    Humble8BitArcadeDB.profiles[name] = nil
+    AIO:RefreshAll()
+    AIO:Print("Deleted profile: |cFFFFFFFF" .. name .. "|r")
+    return true
+end
+
+function AIO:ResetProfile()
+    local cur = AIO:GetProfileName()
+    Humble8BitArcadeDB.profiles[cur] = deepCopy(AIO.Defaults)
+    AIO.db = Humble8BitArcadeDB.profiles[cur]
+    AIO:RefreshAll()
+    AIO:Print("Profile |cFFFFFFFF" .. cur .. "|r reset to defaults.")
+end
+
+function AIO:RefreshAll()
+    if AIO.Theme and AIO.Theme.Broadcast then
+        AIO.Theme:Broadcast()
+    end
+    if AIO.Mover and AIO.Mover.ApplyAll then
+        AIO.Mover:ApplyAll()
+    end
+    for i = 1, #AIO.ModuleOrder do
+        local mod = AIO.Modules[AIO.ModuleOrder[i]]
+        if mod and mod.Refresh then
+            local ok, err = pcall(mod.Refresh, mod)
+            if not ok then
+                AIO:DebugError("Refresh [" .. mod.Name .. "]: " .. tostring(err))
+            end
+        end
+    end
+    AIO:FireCallback("PROFILE_OR_SETTINGS_CHANGED")
+end

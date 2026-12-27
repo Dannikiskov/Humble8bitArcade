@@ -1,0 +1,39 @@
+## Interface: 16001
+## AllowLoadGameType: standard, camelot
+## Title: |cFFE8B848Humble 8Bit|r |cFFB5A894Arcade|r
+## Notes: Tactile 8-Bit RPG Unit Frames (Player, Target, ToT & Focus), 32x32 pixelated portraits, Rogue combat juice, arcade Combo Rank & persistent per-enemy High Scoreboard.
+## Author: Humble 8Bit Arcade
+## Version: 1.0.0
+## Category: Humble 8Bit Arcade
+## SavedVariables: Humble8BitArcadeDB
+## SavedVariablesPerCharacter: Humble8BitArcadeCharDB
+## IconTexture: Interface\AddOns\Humble8BitArcade\Media\Logo_AIO
+## X-Curse-Project-ID: 0000000
+
+# Core Engine
+Core\Init.lua
+Core\Database.lua
+Core\Theme.lua
+Core\RetroFX.lua
+Core\Mover.lua
+
+# Modular Arcade Scoring Engine (Full v1 Rogue + Beta Class Specs)
+Scoring\Engine.lua
+Scoring\Rogue.lua
+Scoring\Warrior.lua
+Scoring\Paladin.lua
+Scoring\Hunter.lua
+Scoring\Priest.lua
+Scoring\Shaman.lua
+Scoring\Mage.lua
+Scoring\Warlock.lua
+Scoring\Druid.lua
+
+# Unit Frames, Standard-Preserving 8-Bit Nameplates, Action Bar Icon Filter & Arcade Combat Minigame
+Modules\UnitFrames.lua
+Modules\Nameplates.lua
+Modules\ActionBarFilter.lua
+Modules\CombatText.lua
+
+# Control Center & High Scoreboard
+Modules\ConfigUI.lua
