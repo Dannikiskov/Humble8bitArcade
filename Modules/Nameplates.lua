@@ -32,10 +32,18 @@ end
 local function ensureHealthDecor(uf, hp)
     if not hp or uf._h8aDecor then return uf._h8aDecor end
 
-    -- Record Blizzard's original bar texture so toggling OFF restores 100% vanilla look!
+    -- Record Blizzard's original bar Atlas & Texture so toggling OFF restores 100% vanilla look!
     local origTex = hp.GetStatusBarTexture and hp:GetStatusBarTexture()
-    local origTexPath = origTex and origTex.GetTexture and origTex:GetTexture()
-    uf._h8aOrigHPBarTex = origTexPath
+    if origTex then
+        local okA, atlas = pcall(origTex.GetAtlas, origTex)
+        if okA and atlas and not AIO.IsSecret(atlas) and atlas ~= "" then
+            uf._h8aOrigHPBarAtlas = atlas
+        end
+        local okT, texPath = pcall(origTex.GetTexture, origTex)
+        if okT and texPath and not AIO.IsSecret(texPath) then
+            uf._h8aOrigHPBarTex = texPath
+        end
+    end
 
     -- Transparent-center 2px carved 8-bit pixel border wrapping Blizzard's native healthBar
     local border = AIO:CreateFrameUnder("Frame", nil, hp)
@@ -115,7 +123,16 @@ local function ensureCastDecor(uf, cb)
     if not cb or uf._h8aCastDecor then return uf._h8aCastDecor end
 
     local origTex = cb.GetStatusBarTexture and cb:GetStatusBarTexture()
-    uf._h8aOrigCastTex = origTex and origTex.GetTexture and origTex:GetTexture()
+    if origTex then
+        local okA, atlas = pcall(origTex.GetAtlas, origTex)
+        if okA and atlas and not AIO.IsSecret(atlas) and atlas ~= "" then
+            uf._h8aOrigCastAtlas = atlas
+        end
+        local okT, texPath = pcall(origTex.GetTexture, origTex)
+        if okT and texPath and not AIO.IsSecret(texPath) then
+            uf._h8aOrigCastTex = texPath
+        end
+    end
 
     local border = AIO:CreateFrameUnder("Frame", nil, cb)
     border:SetPoint("TOPLEFT", cb, "TOPLEFT", -2, 2)
@@ -233,12 +250,20 @@ function NP:StylePlate(plate, unit)
     local nameFS = getNameText(uf)
 
     if not enabled then
-        -- Cleanly restore 100% standard Blizzard nameplate visuals!
+        -- Cleanly restore 100% standard Blizzard nameplate visuals (Atlas-safe)!
         if hp then
-            if uf._h8aOrigHPBarTex then pcall(hp.SetStatusBarTexture, hp, uf._h8aOrigHPBarTex) end
+            local barTex = hp.GetStatusBarTexture and hp:GetStatusBarTexture()
+            if uf._h8aOrigHPBarAtlas and barTex and barTex.SetAtlas then
+                pcall(barTex.SetAtlas, barTex, uf._h8aOrigHPBarAtlas, false)
+            elseif uf._h8aOrigHPBarTex then
+                pcall(hp.SetStatusBarTexture, hp, uf._h8aOrigHPBarTex)
+            end
             if hp.border then pcall(hp.border.SetAlpha, hp.border, 1) end
             if uf.HealthBarsContainer and uf.HealthBarsContainer.border then
                 pcall(uf.HealthBarsContainer.border.SetAlpha, uf.HealthBarsContainer.border, 1)
+            end
+            if CompactUnitFrame_UpdateHealthColor then
+                pcall(CompactUnitFrame_UpdateHealthColor, uf)
             end
         end
         if uf._h8aDecor then
@@ -252,7 +277,12 @@ function NP:StylePlate(plate, unit)
         end
         if uf.ClassificationFrame then pcall(uf.ClassificationFrame.SetAlpha, uf.ClassificationFrame, 1) end
         if cb then
-            if uf._h8aOrigCastTex then pcall(cb.SetStatusBarTexture, cb, uf._h8aOrigCastTex) end
+            local cTex = cb.GetStatusBarTexture and cb:GetStatusBarTexture()
+            if uf._h8aOrigCastAtlas and cTex and cTex.SetAtlas then
+                pcall(cTex.SetAtlas, cTex, uf._h8aOrigCastAtlas, false)
+            elseif uf._h8aOrigCastTex then
+                pcall(cb.SetStatusBarTexture, cb, uf._h8aOrigCastTex)
+            end
             if uf._h8aCastDecor then uf._h8aCastDecor.border:Hide() end
             local cbTxt = cb.Text or cb.text
             if cbTxt and uf._h8aOrigCastFont then
