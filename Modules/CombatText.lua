@@ -1401,8 +1401,8 @@ function CT:Init()
         local rc = TOOLTIP_RANK_COLORS[rank] or TOOLTIP_RANK_COLORS.C
         tooltip._h8aScoreAdded = true
         pcall(tooltip.AddDoubleLine, tooltip,
-            "H8A High Score",
-            string.format("%s (Rank %s)", formatArcadeScore(entry.bestScore), rank),
+            "H8A HS",
+            string.format("%s (%s)", formatArcadeScore(entry.bestScore), rank),
             rc[1], rc[2], rc[3],
             rc[1], rc[2], rc[3]
         )
