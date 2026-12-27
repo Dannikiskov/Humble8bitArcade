@@ -127,14 +127,6 @@ function AIO:InitDatabase()
         Humble8BitArcadeCharDB = {}
     end
 
-    if (not Humble8BitArcadeDB._migratedFromUF) and type(AIO._LegacyArcadeDB) == "table" and AIO._LegacyArcadeDB.profiles then
-        Humble8BitArcadeDB = deepCopy(AIO._LegacyArcadeDB)
-        Humble8BitArcadeDB._migratedFromUF = true
-        if type(AIO._LegacyArcadeCharDB) == "table" and AIO._LegacyArcadeCharDB.profileName then
-            Humble8BitArcadeCharDB = deepCopy(AIO._LegacyArcadeCharDB)
-        end
-    end
-
     if not Humble8BitArcadeDB.profiles then
         Humble8BitArcadeDB.profiles = {
             Default = deepCopy(AIO.Defaults),

@@ -7,6 +7,3 @@ desktop.ini
 *~
 .vscode/
 .idea/
-
-# Local private SavedVariables migration dump
-Core/LegacyRestore.lua
