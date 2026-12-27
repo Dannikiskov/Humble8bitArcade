@@ -41,7 +41,7 @@ local function ensureHealthDecor(uf, hp)
     local border = AIO:CreateFrameUnder("Frame", nil, hp)
     border:SetPoint("TOPLEFT", hp, "TOPLEFT", -2, 2)
     border:SetPoint("BOTTOMRIGHT", hp, "BOTTOMRIGHT", 2, -2)
-    border:SetFrameLevel(hp:GetFrameLevel() + 4)
+    border:SetFrameLevel(hp:GetFrameLevel() + 1)
     border:EnableMouse(false)
     AIO.Theme:StylePanel(border, { noBg = true, noShadow = true, noSheen = true, borderSize = 2 })
     border._aioCustomBorder = true
@@ -56,11 +56,11 @@ local function ensureHealthDecor(uf, hp)
     trail:SetValue(1)
     trail:EnableMouse(false)
 
-    -- Dark recessed pixel trough behind trail & healthBar
-    local trough = border:CreateTexture(nil, "BACKGROUND", nil, -6)
+    -- Dark recessed pixel trough BEHIND trail & Blizzard's healthBar (never on `border` above hp!)
+    local trough = trail:CreateTexture(nil, "BACKGROUND", nil, -8)
     trough._aioKeep = true
     trough:SetAllPoints(hp)
-    trough:SetColorTexture(0.03, 0.03, 0.05, 0.92)
+    trough:SetColorTexture(0.03, 0.03, 0.05, 0.88)
 
     -- Iconic 8-Bit Pointing Gauntlet (Left) & Pixel Arrow (Right) for Active Target!
     local leftArrow = border:CreateTexture(nil, "OVERLAY", nil, 6)
@@ -85,11 +85,11 @@ local function ensureHealthDecor(uf, hp)
     rightArrow:SetTexCoord(1, 0, 0, 1)
     rightArrow:Hide()
 
-    -- 8-Bit Elite / Rare Dragon Badge (replaces Blizzard's default dragon while 8-bit nameplates are enabled!)
+    -- 8-Bit Elite / Rare Dragon Badge tucked cleanly on the LEFT side (never covered by Blizzard's right-side level box!)
     local eliteBadge = border:CreateTexture(nil, "OVERLAY", nil, 7)
     eliteBadge._aioKeep = true
     eliteBadge:SetSize(22, 22)
-    eliteBadge:SetPoint("LEFT", border, "RIGHT", 1, 0)
+    eliteBadge:SetPoint("RIGHT", border, "LEFT", -2, 0)
     eliteBadge:SetTexture(AIO.Theme:Media("Dragon_PixelElite"))
     eliteBadge:Hide()
 
@@ -181,10 +181,15 @@ local function updateTargetHighlight(uf, unit)
         end
     end
 
-    -- Offset right target arrow cleanly past the 8-bit dragon badge if shown
+    -- Offset left pointing gauntlet cleanly past the 8-bit dragon badge if shown; anchor right arrow cleanly past level box if shown!
+    if decor.leftArrow then
+        decor.leftArrow:ClearAllPoints()
+        decor.leftArrow:SetPoint("RIGHT", decor.border, "LEFT", (isElite or isRare) and -26 or -3, 0)
+    end
     if decor.rightArrow then
         decor.rightArrow:ClearAllPoints()
-        decor.rightArrow:SetPoint("LEFT", decor.border, "RIGHT", (isElite or isRare) and 23 or 3, 0)
+        local rightAnchor = (uf.LevelFrame and uf.LevelFrame:IsShown()) and uf.LevelFrame or decor.border
+        decor.rightArrow:SetPoint("LEFT", rightAnchor, "RIGHT", 3, 0)
     end
 
     if isTarget then
@@ -239,6 +244,7 @@ function NP:StylePlate(plate, unit)
         if uf._h8aDecor then
             uf._h8aDecor.border:Hide()
             uf._h8aDecor.trail:Hide()
+            if uf._h8aDecor.trough then uf._h8aDecor.trough:Hide() end
             uf._h8aDecor.leftArrow:Hide()
             if uf._h8aDecor.leftArrow.Anim then uf._h8aDecor.leftArrow.Anim:Stop() end
             uf._h8aDecor.rightArrow:Hide()
@@ -270,6 +276,7 @@ function NP:StylePlate(plate, unit)
             pcall(uf.HealthBarsContainer.border.SetAlpha, uf.HealthBarsContainer.border, 0)
         end
         decor.border:Show()
+        if decor.trough then decor.trough:Show() end
         updateTrail(uf, unit)
         updateTargetHighlight(uf, unit)
     end
