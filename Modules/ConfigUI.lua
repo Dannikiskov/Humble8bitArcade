@@ -1078,25 +1078,31 @@ local function buildConfigUI()
         function(v) AIO.db.fx.targetBlink = v end)
 
     y = y - 8
-    y = addSectionHeader(c2, y, "8-Bit Icon Skin (Zero-FPS-Drop)", "Adds lightweight 8-bit pixel frames & pixel-grid/CRT filters to icons without moving or tainting Blizzard UI.")
-    y = addToggle(c2, y, "Action Bar Spell Icons", "Adds 8-bit pixel border & filter overlay to action bar icons while keeping cooldowns, keybinds & glows native.",
+    y = addSectionHeader(c2, y, "8-Bit Icon Pixel Filter", "True point-sampled 8-bit pixel mosaic for icons (8x8 recommended for best combat FPS).")
+    y = addToggle(c2, y, "Action Bar Spell Icons", "Pixelates spell icons on your action bars while keeping cooldowns, keybinds, range tints & proc glows native.",
         function() return AIO.db.actionBarFilter.enabled == true end,
         function(v) AIO.db.actionBarFilter.enabled = v end)
-    y = addToggle(c2, y, "Blizzard Cooldown Manager Icons", "Skins icons in Blizzard's native Essential, Utility & Tracked Buff Cooldown Viewers.",
+    y = addToggle(c2, y, "Blizzard Cooldown Manager Icons", "Pixelates icons in Blizzard's native Essential, Utility & Tracked Buff Cooldown Viewers.",
         function() return AIO.db.actionBarFilter.cooldownManager == true end,
         function(v) AIO.db.actionBarFilter.cooldownManager = v end)
-    y = addToggle(c2, y, "Blizzard Player Buffs & Debuffs", "Skins your native top-right Buff & Debuff icons while keeping timers, stacks & tooltips native.",
+    y = addToggle(c2, y, "Blizzard Player Buffs & Debuffs", "Pixelates your native top-right Buff & Debuff icons while keeping timers, stacks & tooltips native.",
         function() return AIO.db.actionBarFilter.buffs == true end,
         function(v) AIO.db.actionBarFilter.buffs = v end)
-    y = addDropdown(c2, y, "8-Bit Icon Filter Style", {
-        { key = "PixelGrid",  label = "8-Bit Pixel Grid + Frame" },
-        { key = "CRTColor",   label = "Pixel CRT Scanlines + Frame" },
-        { key = "GameBoy",    label = "Game Boy Green + Grid" },
-        { key = "RetroWash",  label = "Sepia 8-Bit + Grid" },
-        { key = "BorderOnly", label = "8-Bit Pixel Frame Only" },
+    y = addDropdown(c2, y, "Icon Pixel Resolution", {
+        { key = 6,  label = "6x6 (Ultra-Fast / Chunky NES)" },
+        { key = 8,  label = "8x8 (Recommended / Fast 8-Bit)" },
+        { key = 10, label = "10x10 (Balanced 8-Bit)" },
+        { key = 12, label = "12x12 (Detailed / Heavier)" },
+    }, function() return AIO.db.actionBarFilter.pixelRes or 8 end,
+       function(v) AIO.db.actionBarFilter.pixelRes = v end)
+    y = addDropdown(c2, y, "Icon Pixel Filter", {
+        { key = "TruePixel", label = "True Pixel" },
+        { key = "GameBoy",   label = "Game Boy" },
+        { key = "RetroWash", label = "Sepia 8-Bit" },
+        { key = "CRTColor",  label = "Pixel CRT" },
     }, function()
-        local f = AIO.db.actionBarFilter.filter or "PixelGrid"
-        return (f == "TruePixel") and "PixelGrid" or f
+        local f = AIO.db.actionBarFilter.filter or "TruePixel"
+        return (f == "PixelGrid" or f == "BorderOnly") and "TruePixel" or f
     end, function(v) AIO.db.actionBarFilter.filter = v end)
     finalizePage(p2, y)
     pages.StyleFX = p2
