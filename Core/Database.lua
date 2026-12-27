@@ -88,8 +88,7 @@ AIO.Defaults = {
         enabled = true,         -- Action Bars toggle
         cooldownManager = true, -- Native Blizzard Cooldown Manager toggle
         buffs = true,           -- Native Blizzard Player Buffs & Debuffs toggle
-        pixelRes = 12,          -- 8, 12, or 16 true pixel mosaic resolution
-        filter = "TruePixel",   -- "TruePixel", "GameBoy", "RetroWash", "CRTColor"
+        filter = "PixelGrid",   -- "PixelGrid", "CRTColor", "GameBoy", "RetroWash", "BorderOnly"
     },
     movers = {},
 }

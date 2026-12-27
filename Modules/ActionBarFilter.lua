@@ -1,13 +1,12 @@
 local _, AIO = ...
 local ABF = AIO:RegisterModule("ActionBarFilter")
 
--- Non-destructive, zero-taint 8-Bit Point-Sampled Icon Filter for:
+-- Ultra-Lightweight, Zero-FPS-Drop 8-Bit Icon Skin (2 textures per icon, ZERO per-frame hooks!)
+-- Independently toggleable for:
 --   1. Blizzard Action Bars (enabled)
 --   2. Native Blizzard Cooldown Manager (cooldownManager)
 --   3. Native Blizzard Player Buffs & Debuffs (buffs)
--- Never moves, resizes, reparents, or modifies secure frames!
--- Places N x N pixel mosaic textures in ARTWORK sublevel 1 directly over each icon texture,
--- keeping cooldown spirals, keybinds, durations, stack counts, range tints & proc glows 100% native.
+-- Never moves, resizes, reparents, or taints Blizzard frames.
 
 local BUTTON_GROUPS = {
     { prefix = "ActionButton",              count = 12 },
@@ -29,11 +28,10 @@ local COOLDOWN_VIEWER_NAMES = {
     "BuffBarCooldownViewer",
 }
 
-local hookedIcons = {} -- [iconTex] = true
+local hookedIcons = {}      -- [iconTex] = true
 local hookedContainers = {} -- [containerFrame] = true
-local iconMosaics = {} -- [iconTex] = state table (never writes custom fields onto Blizzard textures!)
-local iconSuppressAlpha = {} -- [iconTex] = true
-local trackedEntries = {} -- list of { button = b, icon = iconTex, category = cat }
+local iconSkins = {}        -- [iconTex] = { border, overlay, wash, active }
+local trackedEntries = {}   -- list of { button = b, icon = iconTex, category = cat }
 
 local function isCategoryEnabled(category)
     local db = AIO.db and AIO.db.actionBarFilter
@@ -44,20 +42,6 @@ local function isCategoryEnabled(category)
         return db.buffs == true
     else
         return db.enabled == true
-    end
-end
-
-local function getFilterParams()
-    local db = AIO.db and AIO.db.actionBarFilter
-    local fMode = (db and db.filter) or "TruePixel"
-    if fMode == "GameBoy" then
-        return true, 0.58, 0.78, 0.34, false
-    elseif fMode == "RetroWash" then
-        return true, 0.92, 0.80, 0.56, false
-    elseif fMode == "CRTColor" then
-        return false, 1.00, 0.98, 0.96, true
-    else
-        return false, 1.00, 1.00, 1.00, false
     end
 end
 
@@ -83,151 +67,100 @@ local function resolveIconTexture(frame)
     return nil
 end
 
-local function hideIconMosaic(icon)
+local function hideSkin(icon)
     if not icon then return end
-    local st = iconMosaics[icon]
+    local st = iconSkins[icon]
     if st then
-        for i = 1, #st.tiles do
-            st.tiles[i]:Hide()
-        end
-        if st.scan then st.scan:Hide() end
-        st.active = false
-    end
-    iconSuppressAlpha[icon] = true
-    pcall(icon.SetAlpha, icon, 1)
-    iconSuppressAlpha[icon] = nil
-end
-
-local function applyMosaicColor(st)
-    if not st or not st.active then return end
-    local fDesat, fr, fg, fb = getFilterParams()
-    local useDesat = fDesat or (st.desat == true)
-    local r = fr * (st.vr or 1)
-    local g = fg * (st.vg or 1)
-    local b = fb * (st.vb or 1)
-    local n = st.lastCount or 0
-    for i = 1, n do
-        local t = st.tiles[i]
-        if t then
-            t:SetDesaturated(useDesat)
-            t:SetVertexColor(r, g, b, 1)
+        if st.border then st.border:Hide() end
+        if st.overlay then st.overlay:Hide() end
+        if st.wash then st.wash:Hide() end
+        if st.active then
+            pcall(icon.SetTexCoord, icon, 0, 1, 0, 1)
+            st.active = false
         end
     end
 end
 
-local function updateIconEntry(button, icon, category, forceLayout)
+local function updateIconEntry(button, icon, category)
     if not button or not icon then return end
     if not isCategoryEnabled(category) then
-        hideIconMosaic(icon)
+        hideSkin(icon)
         return
     end
-
     if (not button:IsShown()) or (not icon:IsShown()) then
-        hideIconMosaic(icon)
+        hideSkin(icon)
         return
     end
-
     local okT, tex = pcall(icon.GetTexture, icon)
     tex = okT and AIO.Readable(tex) or nil
     if not tex or tex == "" then
-        hideIconMosaic(icon)
+        hideSkin(icon)
         return
     end
 
     local db = AIO.db and AIO.db.actionBarFilter
-    local gridN = math.max(8, math.min(16, tonumber(db and db.pixelRes) or 12))
-    local total = gridN * gridN
+    local fMode = (db and db.filter) or "PixelGrid"
+    if fMode == "TruePixel" then fMode = "PixelGrid" end
 
     local host = (icon.GetParent and icon:GetParent()) or button
-    local st = iconMosaics[icon]
+    local st = iconSkins[icon]
     if not st then
-        st = {
-            tiles = {},
-            scan = nil,
-            lastGrid = 0,
-            lastW = 0,
-            lastH = 0,
-            lastTex = nil,
-            lastCount = 0,
-            vr = 1, vg = 1, vb = 1,
-            desat = false,
-            active = false,
-            category = category,
-        }
-        iconMosaics[icon] = st
+        -- 1. Crisp 8-bit pixel keycap frame around the icon
+        local border = host:CreateTexture(nil, "ARTWORK", nil, 3)
+        border._aioKeep = true
+        border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+        border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+        border:SetTexture(AIO.Theme:Media("Slot_PixelKeycap"))
+
+        -- 2. Crisp 8-bit pixel grid / CRT scanline overlay right on the icon
+        local overlay = host:CreateTexture(nil, "ARTWORK", nil, 2)
+        overlay._aioKeep = true
+        overlay:SetAllPoints(icon)
+
+        st = { border = border, overlay = overlay, wash = nil, active = false }
+        iconSkins[icon] = st
+    end
+
+    -- Trim glossy rounded Blizzard icon corners cleanly
+    pcall(icon.SetTexCoord, icon, 0.07, 0.93, 0.07, 0.93)
+
+    local p = AIO.Theme:Get()
+    st.border:SetVertexColor(p.border[1] * 1.25, p.border[2] * 1.25, p.border[3] * 1.25, 0.95)
+    st.border:Show()
+
+    if fMode == "BorderOnly" then
+        st.overlay:Hide()
+        if st.wash then st.wash:Hide() end
+    elseif fMode == "CRTColor" then
+        st.overlay:SetTexture(AIO.Theme:Media("Filter_CRTHeavy"))
+        st.overlay:SetVertexColor(1, 1, 1, 0.58)
+        st.overlay:Show()
+        if st.wash then st.wash:Hide() end
+    elseif fMode == "GameBoy" or fMode == "RetroWash" then
+        st.overlay:SetTexture(AIO.Theme:Media("Filter_PixelGrid"))
+        st.overlay:SetVertexColor(1, 1, 1, 0.52)
+        st.overlay:Show()
+        if not st.wash then
+            local w = host:CreateTexture(nil, "ARTWORK", nil, 1)
+            w._aioKeep = true
+            w:SetAllPoints(icon)
+            st.wash = w
+        end
+        if fMode == "GameBoy" then
+            st.wash:SetColorTexture(0.28, 0.56, 0.16, 0.36)
+        else
+            st.wash:SetColorTexture(0.62, 0.46, 0.22, 0.34)
+        end
+        st.wash:Show()
     else
-        st.category = category
+        -- Default: "PixelGrid" — crisp 8-bit pixel grid + carved pixel frame
+        st.overlay:SetTexture(AIO.Theme:Media("Filter_PixelGrid"))
+        st.overlay:SetVertexColor(1, 1, 1, 0.48)
+        st.overlay:Show()
+        if st.wash then st.wash:Hide() end
     end
-
-    local w = icon:GetWidth() or button:GetWidth() or 32
-    local h = icon:GetHeight() or button:GetHeight() or 32
-    if w < 10 then w = 32 end
-    if h < 10 then h = 32 end
-
-    local needLayout = forceLayout or (st.lastGrid ~= gridN) or (math.abs((st.lastW or 0) - w) > 0.5) or (math.abs((st.lastH or 0) - h) > 0.5)
-    local needTex = needLayout or (st.lastTex ~= tex) or (not st.active)
-
-    local tileW = w / gridN
-    local tileH = h / gridN
-    local uvMin, uvSpan = 0.07, 0.86
-    local eps = 0.0001
-
-    if needLayout or needTex then
-        for idx = 1, total do
-            local t = st.tiles[idx]
-            if not t then
-                t = host:CreateTexture(nil, "ARTWORK", nil, 1)
-                t._aioKeep = true
-                st.tiles[idx] = t
-            end
-            if needLayout then
-                local row = math.floor((idx - 1) / gridN)
-                local col = (idx - 1) % gridN
-                t:ClearAllPoints()
-                t:SetPoint("TOPLEFT", icon, "TOPLEFT", col * tileW, -row * tileH)
-                t:SetSize(tileW + 0.35, tileH + 0.35)
-                local u = uvMin + ((col + 0.5) / gridN) * uvSpan
-                local v = uvMin + ((row + 0.5) / gridN) * uvSpan
-                t:SetTexCoord(u - eps, u + eps, v - eps, v + eps)
-            end
-            if needTex then
-                pcall(t.SetTexture, t, tex)
-            end
-            t:Show()
-        end
-        for idx = total + 1, #st.tiles do
-            st.tiles[idx]:Hide()
-        end
-        st.lastGrid = gridN
-        st.lastW = w
-        st.lastH = h
-        st.lastTex = tex
-        st.lastCount = total
-    end
-
-    -- Optional CRT Scanline overlay for "CRTColor" preset
-    local _, _, _, _, showCRT = getFilterParams()
-    if showCRT then
-        if not st.scan then
-            local sc = host:CreateTexture(nil, "ARTWORK", nil, 2)
-            sc._aioKeep = true
-            sc:SetAllPoints(icon)
-            sc:SetTexture(AIO.Theme:Media("Filter_CRTHeavy"))
-            sc:SetAlpha(0.65)
-            st.scan = sc
-        end
-        st.scan:Show()
-    elseif st.scan then
-        st.scan:Hide()
-    end
-
-    -- Hide original smooth icon via alpha=0 (keeps Blizzard's IsShown() logic 100% intact!)
-    iconSuppressAlpha[icon] = true
-    pcall(icon.SetAlpha, icon, 0)
-    iconSuppressAlpha[icon] = nil
 
     st.active = true
-    applyMosaicColor(st)
 end
 
 local function hookIconFrame(button, category)
@@ -238,56 +171,21 @@ local function hookIconFrame(button, category)
     hookedIcons[icon] = true
     trackedEntries[#trackedEntries + 1] = { button = button, icon = icon, category = category }
 
+    -- Lightweight hooks ONLY on icon texture/visibility changes (NEVER on SetVertexColor!)
     hooksecurefunc(icon, "SetTexture", function()
-        updateIconEntry(button, icon, category, false)
+        updateIconEntry(button, icon, category)
     end)
     hooksecurefunc(icon, "Show", function()
-        updateIconEntry(button, icon, category, false)
+        updateIconEntry(button, icon, category)
     end)
     hooksecurefunc(icon, "Hide", function()
-        hideIconMosaic(icon)
+        hideSkin(icon)
     end)
-    hooksecurefunc(icon, "SetAlpha", function(selfIcon, a)
-        if iconSuppressAlpha[selfIcon] then return end
-        local st = iconMosaics[selfIcon]
-        if st and st.active and isCategoryEnabled(category) then
-            local num = AIO.SafeNumber(a, 1)
-            if num and num > 0 then
-                iconSuppressAlpha[selfIcon] = true
-                pcall(selfIcon.SetAlpha, selfIcon, 0)
-                iconSuppressAlpha[selfIcon] = nil
-            end
-        end
-    end)
-    hooksecurefunc(icon, "SetVertexColor", function(selfIcon, r, g, b)
-        local st = iconMosaics[selfIcon]
-        if not st or not st.active then return end
-        local nr = AIO.SafeNumber(r, 1) or 1
-        local ng = AIO.SafeNumber(g, 1) or 1
-        local nb = AIO.SafeNumber(b, 1) or 1
-        -- CRITICAL PERF: Blizzard calls SetVertexColor(1,1,1) on every energy/range tick in combat!
-        -- Bail immediately when color hasn't actually changed.
-        if math.abs(nr - (st.vr or 1)) < 0.02 and math.abs(ng - (st.vg or 1)) < 0.02 and math.abs(nb - (st.vb or 1)) < 0.02 then
-            return
-        end
-        st.vr, st.vg, st.vb = nr, ng, nb
-        applyMosaicColor(st)
-    end)
-    if icon.SetDesaturated then
-        hooksecurefunc(icon, "SetDesaturated", function(selfIcon, d)
-            local st = iconMosaics[selfIcon]
-            if not st or not st.active then return end
-            local nd = (AIO.Readable(d) == true or AIO.SafeNumber(d, 0) == 1)
-            if nd == (st.desat == true) then return end
-            st.desat = nd
-            applyMosaicColor(st)
-        end)
-    end
 end
 
 local pendingCats = {}
 local refreshScheduled = false
-local function scheduleRefresh(category, forceLayout)
+local function scheduleRefresh(category)
     if category then
         pendingCats[category] = true
     else
@@ -295,9 +193,9 @@ local function scheduleRefresh(category, forceLayout)
         pendingCats.cooldowns = true
         pendingCats.buffs = true
     end
-    if refreshScheduled and not forceLayout then return end
+    if refreshScheduled then return end
     refreshScheduled = true
-    C_Timer.After(0.08, function()
+    C_Timer.After(0.10, function()
         refreshScheduled = false
         local doAB = pendingCats.actionbar
         local doCD = pendingCats.cooldowns
@@ -310,7 +208,7 @@ local function scheduleRefresh(category, forceLayout)
             if (e.category == "actionbar" and doAB)
                 or (e.category == "cooldowns" and doCD)
                 or (e.category == "buffs" and doBF) then
-                updateIconEntry(e.button, e.icon, e.category, forceLayout)
+                updateIconEntry(e.button, e.icon, e.category)
             end
         end
     end)
@@ -321,9 +219,7 @@ local function scanActionBars()
         local grp = BUTTON_GROUPS[g]
         for i = 1, grp.count do
             local btn = _G[grp.prefix .. i]
-            if btn then
-                hookIconFrame(btn, "actionbar")
-            end
+            if btn then hookIconFrame(btn, "actionbar") end
         end
     end
 end
@@ -350,7 +246,7 @@ local function scanCooldownViewers()
                         hooksecurefunc(viewer, method, function()
                             if not isCategoryEnabled("cooldowns") then return end
                             scanCooldownViewers()
-                            scheduleRefresh("cooldowns", false)
+                            scheduleRefresh("cooldowns")
                         end)
                     end
                 end
@@ -380,14 +276,13 @@ local function scanBuffFrames()
                         hooksecurefunc(container, method, function()
                             if not isCategoryEnabled("buffs") then return end
                             scanBuffFrames()
-                            scheduleRefresh("buffs", false)
+                            scheduleRefresh("buffs")
                         end)
                     end
                 end
             end
         end
     end
-    -- Classic fallback button names if present
     for i = 1, 32 do
         local b = _G["BuffButton" .. i]
         if b then hookIconFrame(b, "buffs") end
@@ -408,7 +303,7 @@ function ABF:Refresh()
     scanAll()
     for i = 1, #trackedEntries do
         local e = trackedEntries[i]
-        updateIconEntry(e.button, e.icon, e.category, true)
+        updateIconEntry(e.button, e.icon, e.category)
     end
 end
 
@@ -426,26 +321,22 @@ function ABF:Init()
     for i = 1, #abEvs do
         AIO:RegisterEvent(abEvs[i], function()
             if isCategoryEnabled("actionbar") then
-                scheduleRefresh("actionbar", false)
+                scheduleRefresh("actionbar")
             end
         end)
     end
 
     AIO:RegisterEvent("PLAYER_ENTERING_WORLD", function()
         scanAll()
-        scheduleRefresh(nil, false)
+        scheduleRefresh(nil)
     end)
 
     AIO:RegisterEvent("UNIT_AURA", function(_, unit)
         if unit == "player" and isCategoryEnabled("buffs") then
-            scheduleRefresh("buffs", false)
+            scheduleRefresh("buffs")
         end
     end)
 
-    C_Timer.After(0.5, function()
-        ABF:Refresh()
-    end)
-    C_Timer.After(2.0, function()
-        ABF:Refresh()
-    end)
+    C_Timer.After(0.5, function() ABF:Refresh() end)
+    C_Timer.After(2.0, function() ABF:Refresh() end)
 end
