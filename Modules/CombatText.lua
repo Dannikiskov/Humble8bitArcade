@@ -56,40 +56,16 @@ local lastKilledEnemyName = nil
 local pendingAbility = nil -- { kind = "SINISTER"|"EVIS", cp = 1..5, expires = GetTime() + 0.65 }
 local scoringAPI = nil     -- Wired to AIO.Scoring modular per-class files in CT:Init()
 
-local function getSpellNameSafe(spellID)
-    if not spellID or AIO.IsSecret(spellID) then return nil end
-    if C_Spell and C_Spell.GetSpellInfo then
-        local ok, info = pcall(C_Spell.GetSpellInfo, spellID)
-        if ok and info and not AIO.IsSecret(info.name) and type(info.name) == "string" then
-            return string.lower(info.name)
-        end
-    end
-    if GetSpellInfo then
-        local ok, name = pcall(GetSpellInfo, spellID)
-        if ok and not AIO.IsSecret(name) and type(name) == "string" then
-            return string.lower(name)
-        end
-    end
-    return nil
-end
+local function getSpellNameSafe(spellID) return AIO:GetSpellNameSafe(spellID) end
+local function readCurrentComboPoints() return AIO:ReadComboPoints() end
+local function formatArcadeScore(n) return AIO:FormatScore(n) end
+local function setCVarSafe(name, value) AIO:SetCVarSafe(name, value) end
 
-local function readCurrentComboPoints()
-    local cpType = (Enum and Enum.PowerType and Enum.PowerType.ComboPoints) or 4
-    local cur = AIO.SafeNumber(UnitPower("player", cpType), nil)
-    if cur == nil and GetComboPoints then
-        cur = AIO.SafeNumber(GetComboPoints("player", "target"), 0)
-    end
-    return cur or 0
-end
 local raceState = {
     inTotal = 0,
     outTotal = 0,
     inHits = 0,
     outHits = 0,
-    inPct = 100,     -- Player HP remaining % (100 -> 0)
-    outPct = 100,    -- Target HP remaining % (100 -> 0)
-    inProgress = 0,  -- 0..1 race progress toward Finish Line (1 - inPct/100)
-    outProgress = 0, -- 0..1 race progress toward Finish Line (1 - outPct/100)
     startTime = 0,
     lastActivity = 0,
     active = false,
@@ -165,13 +141,7 @@ local comboState = {
     lastHitTime = 0,
 }
 
-local COMBO_RANKS = {
-    { minHeat =  1.5, maxHeat =  9.0, grade = "C",  tag = "WARM",     r = 0.96, g = 0.94, b = 0.86, decay = 1.15, mult = 1.0 },
-    { minHeat =  9.0, maxHeat = 19.0, grade = "B",  tag = "CHAIN!",   r = 1.00, g = 0.86, b = 0.22, decay = 1.90, mult = 1.5 },
-    { minHeat = 19.0, maxHeat = 32.0, grade = "A",  tag = "FIERCE!",  r = 1.00, g = 0.56, b = 0.14, decay = 2.85, mult = 2.0 },
-    { minHeat = 32.0, maxHeat = 48.0, grade = "S",  tag = "SAVAGE!",  r = 1.00, g = 0.26, b = 0.18, decay = 4.10, mult = 3.0 },
-    { minHeat = 48.0, maxHeat = 60.0, grade = "SS", tag = "GODLIKE!", r = 1.00, g = 0.92, b = 0.34, decay = 5.60, mult = 5.0 },
-}
+local COMBO_RANKS = AIO.COMBO_RANKS
 
 local function getBlitzMultiplier(elapsed)
     if elapsed < 4.0 then return 2.00, "BLITZ"
@@ -258,14 +228,6 @@ local function getOrCreateFight(key, name, now)
     return f
 end
 
-local function formatArcadeScore(n)
-    n = math.floor(tonumber(n) or 0)
-    local s = tostring(n)
-    local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-    if out:sub(1, 1) == "," then out = out:sub(2) end
-    return out
-end
-
 local function getRankForHeat(h)
     local idx = 0
     for i = 1, #COMBO_RANKS do
@@ -287,7 +249,7 @@ end
 
 local function buildRaceLane(side)
     local isLeft = (side == "LEFT")
-    local name = isLeft and "H8BUFRaceLeft" or "H8BUFRaceRight"
+    local name = isLeft and "H8ARaceLeft" or "H8ARaceRight"
     local lane = CreateFrame("Frame", name, UIParent)
     lane:SetSize(LANE_W, LANE_H)
     lane:SetFrameStrata("MEDIUM")
@@ -949,14 +911,6 @@ function CT:TestRace()
     end
 end
 
-local function setCVarSafe(name, value)
-    if C_CVar and C_CVar.SetCVar then
-        pcall(C_CVar.SetCVar, name, tostring(value))
-    elseif SetCVar then
-        pcall(SetCVar, name, tostring(value))
-    end
-end
-
 function CT:ApplyCVars()
     if not AIO.db.combatText.enabled then return end
     local db = AIO.db.combatText
@@ -1380,13 +1334,6 @@ function CT:Init()
     end)
 
     -- Append color-matched Mob High Score to enemy unit tooltips!
-    local TOOLTIP_RANK_COLORS = {
-        SS = { 1.00, 0.92, 0.34 },
-        S  = { 1.00, 0.26, 0.18 },
-        A  = { 1.00, 0.56, 0.14 },
-        B  = { 1.00, 0.86, 0.22 },
-        C  = { 0.96, 0.94, 0.86 },
-    }
     local function appendMobHighScoreToTooltip(tooltip)
         if not tooltip or tooltip ~= GameTooltip or tooltip._h8aScoreAdded then return end
         local unit
@@ -1407,11 +1354,11 @@ function CT:Init()
         if not entry or (entry.bestScore or 0) <= 0 then return end
 
         local rank = entry.bestRank or "C"
-        local rc = TOOLTIP_RANK_COLORS[rank] or TOOLTIP_RANK_COLORS.C
+        local rc = AIO:GetRankColor(rank)
         tooltip._h8aScoreAdded = true
         pcall(tooltip.AddDoubleLine, tooltip,
             "H8A HS",
-            string.format("%s (%s)", formatArcadeScore(entry.bestScore), rank),
+            string.format("%s (%s)", AIO:FormatScore(entry.bestScore), rank),
             rc[1], rc[2], rc[3],
             rc[1], rc[2], rc[3]
         )

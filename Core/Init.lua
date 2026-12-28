@@ -170,31 +170,14 @@ function AIO:GetClassColor(unitOrClass)
     return 0.85, 0.85, 0.88
 end
 
-local RANGED_NOHIT_CLASSES = {
-    MAGE    = true,
-    HUNTER  = true,
-    PRIEST  = true,
-}
-
-AIO.ClassArcadeSpecs = {
-    ROGUE   = { spec = "Combat / Leveling",    beta = false, summary = "Dmg/Sec Cadence, 5CP Eviscerate, Stealth x1.1, CC Freeze" },
-    WARRIOR = { spec = "Arms (2H)",            beta = true,  summary = "Rage Spenders x1.15, Execute x1.15, Sweeping Cleave x1.15" },
-    PALADIN = { spec = "Retribution",          beta = true,  summary = "Hammer of Justice -> Judgement x1.20, Hammer of Wrath x1.15" },
-    HUNTER  = { spec = "Beast Mastery",        beta = true,  summary = "Untouched Sniper x1.25, Mark+Sting x1.10, Bestial Wrath x1.15" },
-    PRIEST  = { spec = "Shadow (Wand/Spirit)", beta = true,  summary = "Untouched/Shielded x1.25, Mind Blast+SW:P+Wand Weave x1.15" },
-    SHAMAN  = { spec = "Enhancement",          beta = true,  summary = "Stormstrike->Shock/LB x1.15, Flurry Crit Tempo x1.15" },
-    MAGE    = { spec = "Frost",                beta = true,  summary = "Untouched Kiter x1.25, Frost Nova Shatter Burst x1.15" },
-    WARLOCK = { spec = "Affliction (Drain)",   beta = true,  summary = "2-3 DoT Stack x1.10-1.20, Drain Life + Life Tap x1.10" },
-    DRUID   = { spec = "Feral Combat",         beta = true,  summary = "Prowl/Ravage/Pounce x1.15, Ferocious Bite/Rip CP Finishers" },
-}
-
 function AIO:GetArcadeClassInfo()
     local locClass, classFile = UnitClass("player")
     locClass = AIO.Readable(locClass) or "Adventurer"
     classFile = AIO.Readable(classFile) or "UNKNOWN"
     local isRogue = (classFile == "ROGUE")
-    local usesNoHitMod = (not isRogue) and (RANGED_NOHIT_CLASSES[classFile] == true)
-    local specInfo = AIO.ClassArcadeSpecs[classFile] or { spec = "General", beta = true, summary = "Pace, Blitz & Crowd Modifiers" }
+    local noHitMap = AIO.RANGED_NOHIT_CLASSES
+    local usesNoHitMod = (not isRogue) and (noHitMap and noHitMap[classFile] == true or false)
+    local specInfo = (AIO.ClassArcadeSpecs and AIO.ClassArcadeSpecs[classFile]) or { spec = "General", beta = true, summary = "Pace, Blitz & Crowd Modifiers" }
     return classFile, locClass, isRogue, usesNoHitMod, specInfo
 end
 

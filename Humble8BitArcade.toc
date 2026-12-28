@@ -12,6 +12,8 @@
 
 # Core Engine
 Core\Init.lua
+Core\Constants.lua
+Core\Util.lua
 Core\Database.lua
 Core\Theme.lua
 Core\RetroFX.lua

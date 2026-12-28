@@ -832,39 +832,10 @@ local function buildConfigUI()
     sy = sy - 22
 
     local scoreRows = {}
-    local rankColors = {
-        SS = { 1.00, 0.92, 0.34 },
-        S  = { 1.00, 0.26, 0.18 },
-        A  = { 1.00, 0.56, 0.14 },
-        B  = { 1.00, 0.86, 0.22 },
-        C  = { 0.96, 0.94, 0.86 },
-    }
-    local qualColors = {
-        [0] = { 0.62, 0.62, 0.62 },
-        [1] = { 0.96, 0.96, 0.96 },
-        [2] = { 0.18, 0.96, 0.26 },
-        [3] = { 0.20, 0.56, 1.00 },
-        [4] = { 0.68, 0.28, 0.96 },
-        [5] = { 1.00, 0.52, 0.12 },
-    }
-
-    local function fmtScore(n)
-        local s = tostring(math.floor(tonumber(n) or 0))
-        local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
-        if out:sub(1, 1) == "," then out = out:sub(2) end
-        return out
-    end
-
-    local function fmtCopper(c)
-        c = math.floor(tonumber(c) or 0)
-        if c <= 0 then return "-" end
-        local g = math.floor(c / 10000)
-        local s = math.floor((c % 10000) / 100)
-        local cp = c % 100
-        if g > 0 then return string.format("%dg %ds", g, s)
-        elseif s > 0 then return string.format("%ds %dc", s, cp)
-        else return string.format("%dc", cp) end
-    end
+    local rankColors = AIO.RANK_COLORS
+    local qualColors = AIO.QUALITY_COLORS
+    local function fmtScore(n) return AIO:FormatScore(n) end
+    local function fmtCopper(c) return AIO:FormatCopperShort(c) end
 
     rebuildScoreRows = function()
         local p = AIO.Theme:Get()

@@ -349,23 +349,15 @@ function NP:StylePlate(plate, unit)
     end
 end
 
-local function setCVarSafe(name, value)
-    if C_CVar and C_CVar.SetCVar then
-        pcall(C_CVar.SetCVar, name, tostring(value))
-    elseif SetCVar then
-        pcall(SetCVar, name, tostring(value))
-    end
-end
-
 function NP:ApplyCVars()
     local db = AIO.db and AIO.db.nameplates
     if not db or not db.enabled then return end
     AIO:DeferOutOfCombat("np_cvars", function()
         if db.globalScale then
-            setCVarSafe("nameplateGlobalScale", string.format("%.2f", db.globalScale))
+            AIO:SetCVarSafe("nameplateGlobalScale", string.format("%.2f", db.globalScale))
         end
         if db.selectedScale then
-            setCVarSafe("nameplateSelectedScale", string.format("%.2f", db.selectedScale))
+            AIO:SetCVarSafe("nameplateSelectedScale", string.format("%.2f", db.selectedScale))
         end
     end)
 end
