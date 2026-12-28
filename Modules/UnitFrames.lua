@@ -1216,7 +1216,12 @@ function UF:UpdateTargetAuras(frame)
     -- Prioritize player's own debuffs first, then all other target debuffs, then buffs!
     fill("HARMFUL|PLAYER", 12, true, true)
     fill("HARMFUL", 16, true, false)
-    fill("HELPFUL", 8, false, false)
+    local hideBuffsInCombat = AIO.db.unitFrames.target
+        and AIO.db.unitFrames.target.auraBuffsOutOfCombatOnly == true
+        and AIO.Readable(UnitAffectingCombat("player")) == true
+    if not hideBuffsInCombat then
+        fill("HELPFUL", 8, false, false)
+    end
 
     for i = shown + 1, #icons do
         icons[i].auraInstanceID = nil

@@ -57,6 +57,7 @@ AIO.Defaults = {
         target = {
             width = 258, height = 52, powerHeight = 13, fontSize = 12, showAuras = true,
             auraSize = 22, auraAnchor = "TOPLEFT", auraX = 2, auraY = 8, auraPerLine = 6, auraMaxLines = 3,
+            auraBuffsOutOfCombatOnly = false,
         },
         targettarget = { enabled = true, width = 142, height = 30 },
         focus = { enabled = true, width = 196, height = 38 },

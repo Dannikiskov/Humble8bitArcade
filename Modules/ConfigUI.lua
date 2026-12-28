@@ -235,6 +235,9 @@ local function buildConfigUI()
     y = addToggle(c1, y, "Show Target Debuffs & Buffs", "Displays target debuffs & buffs docked to your Target unit frame.",
         function() return AIO.db.unitFrames.target.showAuras ~= false end,
         function(v) AIO.db.unitFrames.target.showAuras = v end)
+    y = addToggle(c1, y, "Show Target Buffs Only Out of Combat", "Hides target buffs while in combat so only debuffs show; shows buffs again out of combat.",
+        function() return AIO.db.unitFrames.target.auraBuffsOutOfCombatOnly == true end,
+        function(v) AIO.db.unitFrames.target.auraBuffsOutOfCombatOnly = v end)
     y = addSlider(c1, y, "Target Aura Icon Size", 14, 44, 1,
         function() return AIO.db.unitFrames.target.auraSize or 22 end,
         function(v) AIO.db.unitFrames.target.auraSize = v end, "%d px")

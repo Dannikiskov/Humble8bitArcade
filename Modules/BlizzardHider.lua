@@ -9,6 +9,7 @@ local castbarMoverLock = {}
 local castbarPosQueued = {}
 local auraContainerHooked = false
 local auraAnchorLock = false
+local origBuffFilter = nil
 
 local function getTargetAuraContainer()
     local tf = _G.TargetFrame
@@ -35,7 +36,7 @@ local AURA_ANCHOR_MAP = {
     RIGHT       = { myPt = "TOPLEFT",     relPt = "TOPRIGHT",    mirrorV = false },
 }
 
-local function applyTargetAuraLayout(ac, tdb)
+local function applyTargetAuraLayout(ac, tdb, inCombat)
     local iconSize = math.max(12, math.min(48, tonumber(tdb.auraSize) or 22))
     local smallSize = math.max(12, iconSize - 2)
     local perLine = math.max(1, math.min(12, math.floor(tonumber(tdb.auraPerLine) or 6)))
@@ -43,6 +44,7 @@ local function applyTargetAuraLayout(ac, tdb)
     local spacing = 4
     local lineWidth = perLine * iconSize + math.max(0, perLine - 1) * spacing + 1
     local maxTotal = perLine * maxLines
+    local hideBuffs = (tdb.auraBuffsOutOfCombatOnly == true) and (inCombat == true)
     local anchorSpec = AURA_ANCHOR_MAP[tdb.auraAnchor or "TOPLEFT"] or AURA_ANCHOR_MAP.TOPLEFT
 
     if ac.SetLargeAuraSize then pcall(ac.SetLargeAuraSize, ac, iconSize) end
@@ -53,13 +55,21 @@ local function applyTargetAuraLayout(ac, tdb)
     if ac.SetFlowLayoutMaximumLineSize then pcall(ac.SetFlowLayoutMaximumLineSize, ac, lineWidth) end
     if ac.SetFlowLayoutMirroredVertically then pcall(ac.SetFlowLayoutMirroredVertically, ac, anchorSpec.mirrorV) end
     if ac.SetMaxDebuffs then pcall(ac.SetMaxDebuffs, ac, maxTotal) end
-    if ac.SetMaxBuffs then pcall(ac.SetMaxBuffs, ac, maxTotal) end
+    if ac.SetMaxBuffs then
+        pcall(ac.SetMaxBuffs, ac, hideBuffs and 0 or maxTotal)
+    elseif ac.SetBuffFilterString then
+        if origBuffFilter == nil and ac.GetBuffFilterString then
+            local okF, fStr = pcall(ac.GetBuffFilterString, ac)
+            if okF then origBuffFilter = fStr or "HELPFUL" end
+        end
+        pcall(ac.SetBuffFilterString, ac, hideBuffs and "NONE" or (origBuffFilter or "HELPFUL"))
+    end
     if ac.SetMaxAuras then pcall(ac.SetMaxAuras, ac, maxTotal) end
     if ac.SetMaximumFlowLayoutLines then pcall(ac.SetMaximumFlowLayoutLines, ac, maxLines) end
     return anchorSpec
 end
 
-function BH:SyncTargetAuras(forceReflow)
+function BH:SyncTargetAuras(forceReflow, inCombatOverride)
     local ac = getTargetAuraContainer()
     if not ac then return end
     if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
@@ -82,14 +92,20 @@ function BH:SyncTargetAuras(forceReflow)
         if ac.SetScale then pcall(ac.SetScale, ac, (targetFrame:GetScale() or 1)) end
         if ac.SetFrameStrata then pcall(ac.SetFrameStrata, ac, "MEDIUM") end
 
+        local inCombat = inCombatOverride
+        if inCombat == nil then
+            inCombat = (AIO.Readable(UnitAffectingCombat("player")) == true) or InCombatLockdown()
+        end
+
         auraAnchorLock = true
-        local anchorSpec = applyTargetAuraLayout(ac, tdb)
+        local anchorSpec = applyTargetAuraLayout(ac, tdb, inCombat)
         local ox = tonumber(tdb.auraX) or 2
         local oy = tonumber(tdb.auraY) or 8
         pcall(ac.ClearAllPoints, ac)
         pcall(ac.SetPoint, ac, anchorSpec.myPt, targetFrame, anchorSpec.relPt, ox, oy)
         if forceReflow then
             if ac.MarkDirty then pcall(ac.MarkDirty, ac) end
+            if ac.Update then pcall(ac.Update, ac) end
             if ac.Layout then pcall(ac.Layout, ac) end
             if not InCombatLockdown() and _G.TargetFrame and _G.TargetFrame.UpdateAuras then
                 pcall(_G.TargetFrame.UpdateAuras, _G.TargetFrame)
@@ -228,6 +244,16 @@ function BH:Init()
 
     hookTargetAuraContainer()
     preserveAllCastbars()
+    AIO:RegisterEvent("PLAYER_REGEN_DISABLED", function()
+        if AIO.db and AIO.db.unitFrames and AIO.db.unitFrames.target and AIO.db.unitFrames.target.auraBuffsOutOfCombatOnly then
+            BH:SyncTargetAuras(true, true)
+        end
+    end)
+    AIO:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+        if AIO.db and AIO.db.unitFrames and AIO.db.unitFrames.target and AIO.db.unitFrames.target.auraBuffsOutOfCombatOnly then
+            BH:SyncTargetAuras(true, false)
+        end
+    end)
     C_Timer.After(0.5, function()
         preserveAllCastbars()
         BH:SyncTargetAuras(true)
