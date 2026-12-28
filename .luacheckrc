@@ -9,6 +9,13 @@ ignore = {
     "631", -- line is too long
 }
 
+globals = {
+    -- Writable SavedVariables & Slash Commands
+    "Humble8BitArcadeDB", "Humble8BitArcadeCharDB",
+    "SlashCmdList",
+    "SLASH_HUMBLE8BITARCADE1", "SLASH_HUMBLE8BITARCADE2", "SLASH_HUMBLE8BITARCADE3",
+}
+
 read_globals = {
     -- WoW Core & Frame APIs
     "CreateFrame", "UIParent", "DEFAULT_CHAT_FRAME", "GameTooltip", "GameTooltip_SetDefaultAnchor",
@@ -16,21 +23,25 @@ read_globals = {
     "PlayerFrame", "TargetFrame", "FocusFrame", "TargetFrameToT", "FocusFrameToT",
     "PlayerCastingBarFrame", "CastingBarFrame", "TargetFrameSpellBar", "FocusFrameSpellBar",
     "OverlayPlayerCastingBarFrame", "GameFontNormal", "STANDARD_TEXT_FONT", "DAMAGE_TEXT_FONT",
-    "UNIT_NAME_FONT", "NAMEPLATE_FONT", "RAID_CLASS_COLORS", "SOUNDKIT", "Enum", "CurveConstants",
-    "BackdropTemplateMixin", "TooltipDataProcessor", "SlashCmdList", "ReloadUI", "HideUIPanel",
+    "UNIT_NAME_FONT", "NAMEPLATE_FONT", "RAID_CLASS_COLORS", "PowerBarColor", "SOUNDKIT", "Enum", "CurveConstants",
+    "BackdropTemplateMixin", "TooltipDataProcessor", "ReloadUI", "HideUIPanel",
     "RegisterUnitWatch", "UnregisterUnitWatch", "UnitFrame_OnEnter", "UnitFrame_OnLeave",
     "UnitPopup_OpenMenu", "ToggleDropDownMenu", "CompactUnitFrame_UpdateHealthColor",
     "UIParent_ManageFramePositions", "SetPortraitTexture", "SetPortraitToTexture",
     "AbbreviateNumbers", "PlaySound", "GetTime", "GetBuildInfo", "GetRealmName",
-    "GetScreenWidth", "GetScreenHeight", "InCombatLockdown", "IsShiftKeyDown", "IsStealthed",
+    "GetScreenWidth", "GetScreenHeight", "GetPhysicalScreenSize", "PixelUtil",
+    "InCombatLockdown", "IsShiftKeyDown", "IsStealthed", "IsResting",
     "GetComboPoints", "GetSpellInfo", "GetItemInfo", "GetNumLootItems", "GetLootSlotLink",
-    "SetCVar", "hooksecurefunc", "wipe", "strtrim", "tinsert", "date", "issecretvalue", "issecrettable",
+    "GetQuestDifficultyColor", "SetCVar", "hooksecurefunc", "wipe", "strtrim", "tinsert", "date",
+    "issecretvalue", "issecrettable",
 
     -- WoW Unit APIs
     "UnitName", "UnitGUID", "UnitClass", "UnitHealth", "UnitHealthMax", "UnitHealthPercent",
     "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitLevel", "UnitClassification",
     "UnitReaction", "UnitIsPlayer", "UnitIsUnit", "UnitIsFriend", "UnitIsEnemy", "UnitCanAttack",
-    "UnitExists", "UnitIsDeadOrGhost", "UnitAffectingCombat", "UnitXP", "UnitXPMax",
+    "UnitExists", "UnitIsDeadOrGhost", "UnitIsGhost", "UnitIsConnected", "UnitIsVisible",
+    "UnitIsTapDenied", "UnitIsWildBattlePet", "UnitIsBattlePetCompanion",
+    "UnitGetTotalAbsorbs", "UnitGetIncomingHeals", "UnitAffectingCombat", "UnitXP", "UnitXPMax",
     "UnitIsResting", "UnitInParty", "UnitInRaid", "UnitIsGroupLeader", "UnitCreatureType",
     "UnitCastingInfo", "UnitChannelInfo", "UnitCastingDuration", "UnitChannelDuration",
     "GetRaidTargetIndex", "SetRaidTargetIconTexture",
@@ -38,8 +49,4 @@ read_globals = {
     -- WoW C_* Namespaces
     "C_Timer", "C_Spell", "C_Item", "C_CVar", "C_ClassColor", "C_NamePlate", "C_UnitAuras",
     "AuraUtil",
-
-    -- SavedVariables
-    "Humble8BitArcadeDB", "Humble8BitArcadeCharDB",
-    "SLASH_HUMBLE8BITARCADE1", "SLASH_HUMBLE8BITARCADE2", "SLASH_HUMBLE8BITARCADE3",
 }

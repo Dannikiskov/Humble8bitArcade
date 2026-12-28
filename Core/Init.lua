@@ -282,23 +282,23 @@ function AIO:SoftHideFrame(frame, hideVisualsOnly)
 
     apply()
     if frame.SetAlpha then
-        hooksecurefunc(frame, "SetAlpha", function(self, alpha)
-            if softHiddenFrames[self] and not suppressAlphaHook[self] and not isEditModeOpen() then
+        hooksecurefunc(frame, "SetAlpha", function(f, alpha)
+            if softHiddenFrames[f] and not suppressAlphaHook[f] and not isEditModeOpen() then
                 local a = AIO.SafeNumber(alpha, nil)
                 if a == nil or a > 0 then
-                    suppressAlphaHook[self] = true
-                    pcall(self.SetAlpha, self, 0)
-                    suppressAlphaHook[self] = nil
+                    suppressAlphaHook[f] = true
+                    pcall(f.SetAlpha, f, 0)
+                    suppressAlphaHook[f] = nil
                 end
             end
         end)
     end
     if frame.Show then
-        hooksecurefunc(frame, "Show", function(self)
-            if softHiddenFrames[self] and not isEditModeOpen() then
-                suppressAlphaHook[self] = true
-                pcall(self.SetAlpha, self, 0)
-                suppressAlphaHook[self] = nil
+        hooksecurefunc(frame, "Show", function(f)
+            if softHiddenFrames[f] and not isEditModeOpen() then
+                suppressAlphaHook[f] = true
+                pcall(f.SetAlpha, f, 0)
+                suppressAlphaHook[f] = nil
             end
         end)
     end
@@ -459,7 +459,7 @@ AIO:RegisterEvent("PLAYER_LOGIN", function()
         AIO.Theme:Broadcast()
     end
 
-    local _, locClass, isRogue, usesNoHitMod = AIO:GetArcadeClassInfo()
+    local _, locClass, isRogue = AIO:GetArcadeClassInfo()
     local modeTag = isRogue
         and "|cFF44FF88Rogue (Full v1 Support)|r"
         or ("|cFFFFB84D" .. locClass .. " (Beta Mode)|r")
@@ -481,7 +481,7 @@ function AIO:ShowV1SetupNotice()
         v1NoticeFrame:Show()
         return
     end
-    local _, locClass, isRogue, usesNoHitMod = AIO:GetArcadeClassInfo()
+    local _, locClass, isRogue, _, specInfo = AIO:GetArcadeClassInfo()
 
     local f = CreateFrame("Frame", "H8AV1SetupNotice", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     f:SetSize(440, 248)
@@ -518,7 +518,6 @@ function AIO:ShowV1SetupNotice()
     body:SetSpacing(4)
     body:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 11, "OUTLINE")
     body:SetTextColor(0.95, 0.94, 0.90)
-    local _, locClass, isRogue, _, specInfo = AIO:GetArcadeClassInfo()
     local betaExtra = (not isRogue and specInfo)
         and ("Your class uses Beta " .. specInfo.spec .. " scoring (" .. specInfo.summary .. ").")
         or "All other classes are in Beta — each has lightweight spec-tuned modifiers based on its recommended Classic leveling spec."
@@ -568,7 +567,7 @@ SlashCmdList["HUMBLE8BITARCADE"] = function(msg)
             local f = _G[n]
             if f then
                 local par = f:GetParent()
-                local pt, rel, _, x, y = f:GetPoint(1)
+                local pt, _, _, x, y = f:GetPoint(1)
                 AIO:Print(string.format("%s: shown=%s vis=%s alpha=%.2f effAlpha=%.2f parent=%s pt=%s(%.0f,%.0f)",
                     n, tostring(f:IsShown()), tostring(f:IsVisible()), f:GetAlpha() or -1, f:GetEffectiveAlpha() or -1,
                     par and (par:GetName() or "anon") or "nil", tostring(pt), x or 0, y or 0))

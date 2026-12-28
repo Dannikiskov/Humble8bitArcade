@@ -198,8 +198,6 @@ Theme.FontModes = {
 
 local ORIG_STD_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 local ORIG_DMG_FONT = DAMAGE_TEXT_FONT or ORIG_STD_FONT
-local ORIG_UNIT_FONT = UNIT_NAME_FONT or ORIG_STD_FONT
-local ORIG_NP_FONT = NAMEPLATE_FONT or ORIG_STD_FONT
 
 Theme.FontPaths = {
     PixelRPG   = AIO.MediaPath .. "PixelRPG.ttf",
@@ -219,38 +217,6 @@ local themedBars = setmetatable({}, { __mode = "k" })
 local themedTexts = setmetatable({}, { __mode = "k" })
 local themedFontMeta = setmetatable({}, { __mode = "k" }) -- { baseSize, rawFlags, isDisplay }
 local themedWidgets = setmetatable({}, { __mode = "k" })
-local origBlizzFonts = {}
-
-local BLIZZ_BODY_FONTS = {
-    "GameFontNormal", "GameFontNormalSmall", "GameFontNormalLarge", "GameFontNormalMed3",
-    "GameFontHighlight", "GameFontHighlightSmall", "GameFontHighlightMedium", "GameFontHighlightLarge",
-    "GameFontWhite", "GameFontWhiteSmall", "GameFontDisable", "GameFontDisableSmall",
-    "SystemFont_Tiny", "SystemFont_Small", "SystemFont_Small2",
-    "SystemFont_Med1", "SystemFont_Med2", "SystemFont_Med3", "SystemFont_Large",
-    "SystemFont_Shadow_Small", "SystemFont_Shadow_Small2",
-    "SystemFont_Shadow_Med1", "SystemFont_Shadow_Med2", "SystemFont_Shadow_Med3",
-    "SystemFont_Shadow_Large", "SystemFont_Shadow_Large2",
-    "SystemFont_Outline_Small", "SystemFont_Outline",
-    "ChatFontNormal", "ChatFontSmall",
-    "GameTooltipText", "GameTooltipTextSmall", "Tooltip_Med", "Tooltip_Small",
-    "QuestFont", "QuestFontNormalSmall", "QuestFontHighlight",
-    "FriendsFont_Normal", "FriendsFont_Small", "FriendsFont_UserText",
-    "Game11Font", "Game12Font", "Game13Font", "Game15Font", "Game16Font", "Game18Font",
-    "NumberFontNormal", "NumberFontNormalSmall", "NumberFontNormalLarge", "NumberFontNormalHuge",
-    "NumberFont_Shadow_Small", "NumberFont_Shadow_Med",
-    "NumberFont_Outline_Med", "NumberFont_Outline_Large", "NumberFont_Outline_Huge",
-}
-
-local BLIZZ_DISPLAY_FONTS = {
-    "GameTooltipHeaderText", "Tooltip_Header",
-    "QuestTitleFont", "QuestTitleFontBlackShadow",
-    "ZoneTextFont", "SubZoneTextFont", "PVPInfoTextFont",
-    "CombatTextFont", "ErrorFont", "WorldMapTextFont",
-    "BossEmoteNormalHuge",
-    "SystemFont_Huge1", "SystemFont_Huge1_Outline",
-    "SystemFont_Shadow_Huge1", "SystemFont_Shadow_Huge2", "SystemFont_Shadow_Huge3",
-    "Fancy16Font", "Fancy20Font", "Fancy24Font", "Fancy30Font",
-}
 
 function Theme:GetFontMode()
     return (AIO.db and AIO.db.general and AIO.db.general.fontMode) or "PixelRPG"

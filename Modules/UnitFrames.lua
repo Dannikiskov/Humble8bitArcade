@@ -32,19 +32,6 @@ local POWER_TYPE_TO_TOKEN = {
     [18] = "PAIN",
 }
 
-local POWER_LABELS = {
-    MANA        = "MANA",
-    RAGE        = "RAGE",
-    FOCUS       = "FOCUS",
-    ENERGY      = "ENERGY",
-    RUNIC_POWER = "RUNIC",
-    LUNAR_POWER = "ASTRAL",
-    MAELSTROM   = "MAELSTROM",
-    INSANITY    = "INSANITY",
-    FURY        = "FURY",
-    PAIN        = "PAIN",
-}
-
 local CLASS_POWER_MAP = {
     ROGUE   = { type = Enum and Enum.PowerType and Enum.PowerType.ComboPoints or 4,   color = { 0.98, 0.32, 0.26 } },
     DRUID   = { type = Enum and Enum.PowerType and Enum.PowerType.ComboPoints or 4,   color = { 0.98, 0.52, 0.18 }, catOnly = true },
@@ -1679,10 +1666,10 @@ function UF:HideBlizzardFrames()
         if cb.SetAlpha then pcall(cb.SetAlpha, cb, 1) end
         if not preservedCastbars[cb] and cb.HookScript then
             preservedCastbars[cb] = true
-            cb:HookScript("OnShow", function(self)
+            cb:HookScript("OnShow", function(bar)
                 if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
-                if self.SetIgnoreParentAlpha then pcall(self.SetIgnoreParentAlpha, self, true) end
-                if self.SetAlpha then pcall(self.SetAlpha, self, 1) end
+                if bar.SetIgnoreParentAlpha then pcall(bar.SetIgnoreParentAlpha, bar, true) end
+                if bar.SetAlpha then pcall(bar.SetAlpha, bar, 1) end
             end)
         end
     end
@@ -1963,23 +1950,23 @@ function UF:Init()
         end
     end
 
-    local function onTargetCastUpdate(self)
-        if not (self._casting or self._channeling) then
-            self:SetScript("OnUpdate", nil)
+    local function onTargetCastUpdate(frame)
+        if not (frame._casting or frame._channeling) then
+            frame:SetScript("OnUpdate", nil)
             return
         end
-        if self._useDurationObj then return end
+        if frame._useDurationObj then return end
         local now = GetTime()
-        local dur = math.max(0.05, (self._endSec or now) - (self._startSec or now))
-        local rem = (self._endSec or now) - now
+        local dur = math.max(0.05, (frame._endSec or now) - (frame._startSec or now))
+        local rem = (frame._endSec or now) - now
         if rem <= 0 then
             stopTargetCastbar(false)
             return
         end
-        local val = self._channeling and rem or (now - (self._startSec or now))
-        self.Bar:SetMinMaxValues(0, dur)
-        self.Bar:SetValue(math.max(0, math.min(dur, val)))
-        self.TimeText:SetText(string.format("%.1fs", rem))
+        local val = frame._channeling and rem or (now - (frame._startSec or now))
+        frame.Bar:SetMinMaxValues(0, dur)
+        frame.Bar:SetValue(math.max(0, math.min(dur, val)))
+        frame.TimeText:SetText(string.format("%.1fs", rem))
     end
 
     local function refreshTargetCastbar()

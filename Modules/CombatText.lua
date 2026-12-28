@@ -55,6 +55,7 @@ local lastKnownCP = 0
 local lastKilledEnemyName = nil
 local pendingAbility = nil -- { kind = "SINISTER"|"EVIS", cp = 1..5, expires = GetTime() + 0.65 }
 local scoringAPI = nil     -- Wired to AIO.Scoring modular per-class files in CT:Init()
+local isTestingRace = false
 
 local function getSpellNameSafe(spellID) return AIO:GetSpellNameSafe(spellID) end
 local function readCurrentComboPoints() return AIO:ReadComboPoints() end
@@ -618,8 +619,6 @@ local function refreshComboVisual(now, rankedUp, isFinisherBonus)
         AIO.FX:SpawnBurst(raceRight, "sparkle", rank.r, rank.g, rank.b, 36 + newIdx * 4, 0, (LANE_H * 0.5) + 14)
     end
 end
-
-local isTestingRace = false
 
 local function addComboScore(pts, isFinisherBonus, tierBump, baseScorePts)
     if not (AIO.db and AIO.db.combatText and AIO.db.combatText.enabled and AIO.db.combatText.damageRace ~= false) then return end
@@ -1364,8 +1363,8 @@ function CT:Init()
         )
     end
     if GameTooltip and GameTooltip.HookScript then
-        pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(self)
-            self._h8aScoreAdded = nil
+        pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(tt)
+            tt._h8aScoreAdded = nil
         end)
     end
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then

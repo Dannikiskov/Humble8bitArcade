@@ -158,7 +158,7 @@ local function addToggle(parent, y, label, desc, getFn, setFn)
     end
 
     row:SetScript("OnClick", function()
-        setFn(not (getFn() == true))
+        setFn(getFn() ~= true)
         sync()
         AIO:RefreshAll()
     end)
@@ -364,10 +364,6 @@ local function addDropdown(parent, y, label, choices, getFn, setFn)
     registerRefresh(sync)
     registerSearchItem(label, y, row)
     return y - 34
-end
-
-local function addChoiceRow(parent, y, title, choices, getFn, setFn)
-    return addDropdown(parent, y, title, choices, getFn, setFn)
 end
 
 local function flashSearchTarget(widget)
