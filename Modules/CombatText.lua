@@ -52,7 +52,6 @@ local raceDrops = {}
 local racePoolLeft = {}
 local racePoolRight = {}
 local lastKnownCP = 0
-local lastKilledEnemyName = nil
 local pendingAbility = nil -- { kind = "SINISTER"|"EVIS", cp = 1..5, expires = GetTime() + 0.65 }
 local scoringAPI = nil     -- Wired to AIO.Scoring modular per-class files in CT:Init()
 local isTestingRace = false
@@ -511,7 +510,7 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     local modLine = table.concat(mParts, "  ")
 
     local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0)
-    if isKill then lastKilledEnemyName = name end
+    if isKill then AIO.LastKilledEnemyName = name end
     if isKill or forceRecap then
         showStageClearTally(name, finalScore, peakRank, paceLine, modLine, multiTag or (not isKill and "* COMBAT RECAP *" or nil), prevBest, isKill and isNewRecord)
         if isKill and isNewRecord then
@@ -1331,81 +1330,6 @@ function CT:Init()
             end
         end
     end)
-
-    -- Append color-matched Mob High Score to enemy unit tooltips!
-    local function appendMobHighScoreToTooltip(tooltip)
-        if not tooltip or tooltip ~= GameTooltip or tooltip._h8aScoreAdded then return end
-        local unit
-        if tooltip.GetUnit then
-            local okU, _, u = pcall(tooltip.GetUnit, tooltip)
-            if okU then unit = AIO.Readable(u) end
-        end
-        if not unit and AIO.Readable(UnitExists("mouseover")) == true then
-            unit = "mouseover"
-        end
-        if not unit or AIO.Readable(UnitIsPlayer(unit)) == true then return end
-
-        local mobName = AIO.Readable(UnitName(unit))
-        if not mobName or mobName == "" then return end
-
-        local sb = AIO:GetScoreboard()
-        local entry = sb and sb[mobName]
-        if not entry or (entry.bestScore or 0) <= 0 then return end
-
-        local rank = entry.bestRank or "C"
-        local rc = AIO:GetRankColor(rank)
-        tooltip._h8aScoreAdded = true
-        pcall(tooltip.AddDoubleLine, tooltip,
-            "H8A HS",
-            string.format("%s (%s)", AIO:FormatScore(entry.bestScore), rank),
-            rc[1], rc[2], rc[3],
-            rc[1], rc[2], rc[3]
-        )
-    end
-    if GameTooltip and GameTooltip.HookScript then
-        pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(tt)
-            tt._h8aScoreAdded = nil
-        end)
-    end
-    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
-        pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Unit, function(tooltip)
-            appendMobHighScoreToTooltip(tooltip)
-        end)
-    elseif GameTooltip and GameTooltip.HookScript then
-        pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tooltip)
-            appendMobHighScoreToTooltip(tooltip)
-        end)
-    end
-
-    -- Track highest-value loot dropped by each mob when looting!
-    local function scanLootForBestDrop()
-        if not GetNumLootItems or not GetLootSlotLink then return end
-        local mobName
-        if AIO.Readable(UnitExists("target")) == true and AIO.Readable(UnitIsDeadOrGhost("target")) == true then
-            mobName = AIO.Readable(UnitName("target"))
-        end
-        if (not mobName or mobName == "") then mobName = lastKilledEnemyName end
-        if not mobName or mobName == "" then return end
-
-        local n = AIO.SafeNumber(GetNumLootItems(), 0) or 0
-        for slot = 1, n do
-            local okL, link = pcall(GetLootSlotLink, slot)
-            if okL and link and not AIO.IsSecret(link) and type(link) == "string" then
-                local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-                if getInfo then
-                    local okI, itemName, _, quality, _, _, _, _, _, _, _, sellPrice = pcall(getInfo, link)
-                    if okI and itemName and not AIO.IsSecret(itemName) then
-                        local price = AIO.SafeNumber(sellPrice, 0) or 0
-                        if price > 0 then
-                            AIO:RecordEnemyLoot(mobName, itemName, link, price, AIO.SafeNumber(quality, 1))
-                        end
-                    end
-                end
-            end
-        end
-    end
-    AIO:RegisterEvent("LOOT_READY", scanLootForBestDrop)
-    AIO:RegisterEvent("LOOT_OPENED", scanLootForBestDrop)
 
     -- Live In-Combat Modifier Pop Feed (+STEALTH x1.1!, +5CP FINISHER!, +SHATTER x1.15!, etc.)
     local function showModifierPop(label, r, g, b)

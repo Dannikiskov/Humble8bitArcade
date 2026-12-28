@@ -31,10 +31,13 @@ Scoring\Mage.lua
 Scoring\Warlock.lua
 Scoring\Druid.lua
 
-# Unit Frames, Standard-Preserving 8-Bit Nameplates & Arcade Combat Minigame
+# Unit Frames, Castbars, Nameplates & Arcade Combat Minigame
+Modules\BlizzardHider.lua
 Modules\UnitFrames.lua
+Modules\TargetCastbar.lua
 Modules\Nameplates.lua
 Modules\CombatText.lua
+Modules\MobIndex.lua
 
 # Control Center & High Scoreboard
 Modules\ConfigUI.lua
