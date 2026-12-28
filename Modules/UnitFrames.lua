@@ -1665,9 +1665,15 @@ function UF:HideBlizzardFrames()
     local castbarMoverLock = {}
     local castbarPosQueued = {}
 
-    local function preserveCastbar(cb)
+    local function preserveCastbar(cb, reparentToUI)
         if not cb then return end
         if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
+        if reparentToUI and not InCombatLockdown() then
+            local par = cb.GetParent and cb:GetParent()
+            if par and par ~= UIParent then
+                pcall(cb.SetParent, cb, UIParent)
+            end
+        end
         if cb.SetIgnoreParentAlpha then pcall(cb.SetIgnoreParentAlpha, cb, true) end
         if cb.SetIgnoreParentScale then pcall(cb.SetIgnoreParentScale, cb, true) end
         if cb.SetAlpha then pcall(cb.SetAlpha, cb, 1) end
@@ -1683,14 +1689,14 @@ function UF:HideBlizzardFrames()
     local function preserveAllCastbars()
         if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
         local playerCB = _G.PlayerCastingBarFrame or _G.CastingBarFrame
-        preserveCastbar(_G.PlayerCastingBarFrame)
-        preserveCastbar(_G.CastingBarFrame)
+        preserveCastbar(_G.PlayerCastingBarFrame, true)
+        preserveCastbar(_G.CastingBarFrame, true)
         if playerCB and playerCB.SetScale and not InCombatLockdown() then
             pcall(playerCB.SetScale, playerCB, (AIO.db and AIO.db.unitFrames and AIO.db.unitFrames.castbarScale) or 1.0)
         end
-        preserveCastbar(_G.OverlayPlayerCastingBarFrame)
-        preserveCastbar(_G.FocusFrameSpellBar)
-        preserveCastbar(FocusFrame and FocusFrame.spellbar)
+        preserveCastbar(_G.OverlayPlayerCastingBarFrame, false)
+        preserveCastbar(_G.FocusFrameSpellBar, false)
+        preserveCastbar(FocusFrame and FocusFrame.spellbar, false)
 
         -- Allow moving the default Player Castbar inside /h8a move without mutating Blizzard EditMode attributes!
         if playerCB and AIO.Mover and not castbarMoverReg[playerCB] then
