@@ -9,6 +9,7 @@ local castbarMoverLock = {}
 local castbarPosQueued = {}
 local auraContainerHooked = false
 local auraAnchorLock = false
+local auraLayoutQueued = false
 local origBuffFilter = nil
 
 local function getTargetAuraContainer()
@@ -36,6 +37,28 @@ local AURA_ANCHOR_MAP = {
     RIGHT       = { myPt = "TOPLEFT",     relPt = "TOPRIGHT",    mirrorV = false },
 }
 
+-- Pure frame positioning only (touches ZERO ManagedAuraContainer dirty flags — safe inside ProcessDirtyFlags callbacks!)
+local function reanchorTargetAuraContainer(ac, targetFrame, tdb)
+    if AIO.PreservedBlizzardChildren then
+        AIO.PreservedBlizzardChildren[ac] = true
+    end
+    if ac.SetIgnoreParentAlpha then pcall(ac.SetIgnoreParentAlpha, ac, true) end
+    if ac.SetIgnoreParentScale then pcall(ac.SetIgnoreParentScale, ac, true) end
+    if ac.SetAlpha then pcall(ac.SetAlpha, ac, 1) end
+    if ac.SetScale then pcall(ac.SetScale, ac, (targetFrame:GetScale() or 1)) end
+    if ac.SetFrameStrata then pcall(ac.SetFrameStrata, ac, "MEDIUM") end
+
+    local anchorSpec = AURA_ANCHOR_MAP[tdb.auraAnchor or "TOPLEFT"] or AURA_ANCHOR_MAP.TOPLEFT
+    local ox = tonumber(tdb.auraX) or 2
+    local oy = tonumber(tdb.auraY) or 8
+    auraAnchorLock = true
+    pcall(ac.ClearAllPoints, ac)
+    pcall(ac.SetPoint, ac, anchorSpec.myPt, targetFrame, anchorSpec.relPt, ox, oy)
+    auraAnchorLock = false
+    return anchorSpec
+end
+
+-- Layout config setters (MUST only run outside ManagedAuraContainer:ProcessDirtyFlags!)
 local function applyTargetAuraLayout(ac, tdb, inCombat)
     local iconSize = math.max(12, math.min(48, tonumber(tdb.auraSize) or 22))
     local smallSize = math.max(12, iconSize - 2)
@@ -50,8 +73,9 @@ local function applyTargetAuraLayout(ac, tdb, inCombat)
     if ac.SetLargeAuraSize then pcall(ac.SetLargeAuraSize, ac, iconSize) end
     if ac.SetSmallAuraSize then pcall(ac.SetSmallAuraSize, ac, smallSize) end
     if ac.SetFlowLayoutSpacing then pcall(ac.SetFlowLayoutSpacing, ac, spacing, spacing) end
-    if ac.SetNumConstrainedFlowLayoutLines then pcall(ac.SetNumConstrainedFlowLayoutLines, ac, 0) end
+    -- Constrain all visible rows to exact lineWidth so N icons/row wraps accurately!
     if ac.SetConstrainedFlowLayoutLineSize then pcall(ac.SetConstrainedFlowLayoutLineSize, ac, lineWidth) end
+    if ac.SetNumConstrainedFlowLayoutLines then pcall(ac.SetNumConstrainedFlowLayoutLines, ac, maxLines) end
     if ac.SetFlowLayoutMaximumLineSize then pcall(ac.SetFlowLayoutMaximumLineSize, ac, lineWidth) end
     if ac.SetFlowLayoutMirroredVertically then pcall(ac.SetFlowLayoutMirroredVertically, ac, anchorSpec.mirrorV) end
     if ac.SetMaxDebuffs then pcall(ac.SetMaxDebuffs, ac, maxTotal) end
@@ -66,10 +90,9 @@ local function applyTargetAuraLayout(ac, tdb, inCombat)
     end
     if ac.SetMaxAuras then pcall(ac.SetMaxAuras, ac, maxTotal) end
     if ac.SetMaximumFlowLayoutLines then pcall(ac.SetMaximumFlowLayoutLines, ac, maxLines) end
-    return anchorSpec
 end
 
-function BH:SyncTargetAuras(forceReflow, inCombatOverride)
+function BH:SyncTargetAuras(applyLayout, inCombatOverride)
     local ac = getTargetAuraContainer()
     if not ac then return end
     if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
@@ -83,35 +106,14 @@ function BH:SyncTargetAuras(forceReflow, inCombatOverride)
         and targetFrame ~= nil
 
     if want then
-        if AIO.PreservedBlizzardChildren then
-            AIO.PreservedBlizzardChildren[ac] = true
-        end
-        if ac.SetIgnoreParentAlpha then pcall(ac.SetIgnoreParentAlpha, ac, true) end
-        if ac.SetIgnoreParentScale then pcall(ac.SetIgnoreParentScale, ac, true) end
-        if ac.SetAlpha then pcall(ac.SetAlpha, ac, 1) end
-        if ac.SetScale then pcall(ac.SetScale, ac, (targetFrame:GetScale() or 1)) end
-        if ac.SetFrameStrata then pcall(ac.SetFrameStrata, ac, "MEDIUM") end
-
-        local inCombat = inCombatOverride
-        if inCombat == nil then
-            inCombat = (AIO.Readable(UnitAffectingCombat("player")) == true) or InCombatLockdown()
-        end
-
-        auraAnchorLock = true
-        local anchorSpec = applyTargetAuraLayout(ac, tdb, inCombat)
-        local ox = tonumber(tdb.auraX) or 2
-        local oy = tonumber(tdb.auraY) or 8
-        pcall(ac.ClearAllPoints, ac)
-        pcall(ac.SetPoint, ac, anchorSpec.myPt, targetFrame, anchorSpec.relPt, ox, oy)
-        if forceReflow then
-            if ac.MarkDirty then pcall(ac.MarkDirty, ac) end
-            if ac.Update then pcall(ac.Update, ac) end
-            if ac.Layout then pcall(ac.Layout, ac) end
-            if not InCombatLockdown() and _G.TargetFrame and _G.TargetFrame.UpdateAuras then
-                pcall(_G.TargetFrame.UpdateAuras, _G.TargetFrame)
+        reanchorTargetAuraContainer(ac, targetFrame, tdb)
+        if applyLayout then
+            local inCombat = inCombatOverride
+            if inCombat == nil then
+                inCombat = (AIO.Readable(UnitAffectingCombat("player")) == true) or InCombatLockdown()
             end
+            applyTargetAuraLayout(ac, tdb, inCombat)
         end
-        auraAnchorLock = false
     else
         if ac.SetIgnoreParentAlpha then pcall(ac.SetIgnoreParentAlpha, ac, false) end
         if ac.SetIgnoreParentScale then pcall(ac.SetIgnoreParentScale, ac, false) end
@@ -124,19 +126,32 @@ function BH:SyncTargetAuras(forceReflow, inCombatOverride)
     end
 end
 
+local function queueDeferredAuraLayout()
+    if auraLayoutQueued then return end
+    auraLayoutQueued = true
+    C_Timer.After(0, function()
+        auraLayoutQueued = false
+        BH:SyncTargetAuras(true)
+    end)
+end
+
 local function hookTargetAuraContainer()
     if auraContainerHooked then return end
     local tf = _G.TargetFrame
     if not (tf and tf.GetAuraContainer) then return end
     auraContainerHooked = true
-    local function onAnchor()
+    local function onAnchorOnly()
         if auraAnchorLock then return end
         BH:SyncTargetAuras(false)
     end
-    if tf.ConfigureAuraContainer then hooksecurefunc(tf, "ConfigureAuraContainer", onAnchor) end
-    if tf.AnchorAuraContainer then hooksecurefunc(tf, "AnchorAuraContainer", onAnchor) end
-    if tf.UpdateAuraContainerAnchors then hooksecurefunc(tf, "UpdateAuraContainerAnchors", onAnchor) end
-    if tf.UpdateAuras then hooksecurefunc(tf, "UpdateAuras", onAnchor) end
+    local function onConfigure()
+        if auraAnchorLock then return end
+        BH:SyncTargetAuras(false)
+        queueDeferredAuraLayout()
+    end
+    if tf.ConfigureAuraContainer then hooksecurefunc(tf, "ConfigureAuraContainer", onConfigure) end
+    if tf.AnchorAuraContainer then hooksecurefunc(tf, "AnchorAuraContainer", onAnchorOnly) end
+    if tf.UpdateAuraContainerAnchors then hooksecurefunc(tf, "UpdateAuraContainerAnchors", onAnchorOnly) end
 end
 
 local function preserveCastbar(cb, reparentToUI)
