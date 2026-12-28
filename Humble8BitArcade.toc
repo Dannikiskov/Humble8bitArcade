@@ -33,6 +33,7 @@ Scoring\Druid.lua
 
 # Unit Frames, Castbars, Nameplates & Arcade Combat Minigame
 Modules\BlizzardHider.lua
+Modules\Portrait.lua
 Modules\UnitFrames.lua
 Modules\TargetCastbar.lua
 Modules\Nameplates.lua
@@ -40,4 +41,5 @@ Modules\CombatText.lua
 Modules\MobIndex.lua
 
 # Control Center & High Scoreboard
+Modules\ConfigWidgets.lua
 Modules\ConfigUI.lua
