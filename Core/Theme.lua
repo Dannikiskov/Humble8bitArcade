@@ -817,7 +817,8 @@ function Theme:CreateButton(parent, label, width, height, onClick)
     end)
     btn:SetScript("OnMouseUp", function(selfBtn)
         local pal = Theme:Get()
-        local bc = (MouseIsOver(selfBtn) or selfBtn._aioActive) and pal.accent or pal.border
+        local hovered = (selfBtn.IsMouseOver and selfBtn:IsMouseOver()) or false
+        local bc = (hovered or selfBtn._aioActive) and pal.accent or pal.border
         Theme:SetBorderColor(selfBtn, bc[1], bc[2], bc[3], 1.0, nil, false)
         if selfBtn._aioBg then
             selfBtn._aioBg:SetVertexColor(pal.bgAlt[1], pal.bgAlt[2], pal.bgAlt[3], 1.0)
