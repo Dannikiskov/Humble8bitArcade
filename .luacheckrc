@@ -13,7 +13,7 @@ globals = {
     -- Writable SavedVariables & Slash Commands
     "Humble8BitArcadeDB", "Humble8BitArcadeCharDB",
     "SlashCmdList",
-    "SLASH_HUMBLE8BITARCADE1", "SLASH_HUMBLE8BITARCADE2", "SLASH_HUMBLE8BITARCADE3",
+    "SLASH_HUMBLE8BITARCADE1", "SLASH_HUMBLE8BITARCADE2",
 }
 
 read_globals = {

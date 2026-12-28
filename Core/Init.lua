@@ -522,9 +522,9 @@ function AIO:ShowV1SetupNotice()
     body:SetTextColor(0.95, 0.94, 0.90)
     local betaExtra = (not isRogue and specInfo)
         and ("Your class uses Beta " .. specInfo.spec .. " scoring (" .. specInfo.summary .. ").")
-        or "All other classes are in Beta — each has lightweight spec-tuned modifiers based on its recommended Classic leveling spec."
+        or "All other classes are in Beta - each has lightweight spec-tuned modifiers based on its recommended Classic leveling spec."
     body:SetText(
-        "|cFFFFF468v1 Rogue Focus:|r The arcade minigame is specifically built for Rogue leveling — rewarding damage instances/sec, Sinister Strike & cooldown juice, 5CP Eviscerate rank-tier bumps, and CC Time-Freeze (with melee-friendly Blitz & Crowd modifiers, no 'untouched' penalty).\n\n" ..
+        "|cFFFFF468v1 Rogue Focus:|r The arcade minigame is specifically built for Rogue leveling - rewarding damage instances/sec, Sinister Strike & cooldown juice, 5CP Eviscerate rank-tier bumps, and CC Time-Freeze (with melee-friendly Blitz & Crowd modifiers, no 'untouched' penalty).\n\n" ..
         "|cFF66D9FFOther Classes (Beta):|r " .. betaExtra .. "\n\n" ..
         "|cFFFFD63DTip:|r Hover any mob you've fought to see your color-matched High Score right on its tooltip!"
     )
@@ -550,7 +550,6 @@ end
 -------------------------------------------------------------------------------
 SLASH_HUMBLE8BITARCADE1 = "/h8a"
 SLASH_HUMBLE8BITARCADE2 = "/humble8bitarcade"
-SLASH_HUMBLE8BITARCADE3 = "/h8buf"
 
 SlashCmdList["HUMBLE8BITARCADE"] = function(msg)
     msg = string.lower(strtrim(msg or ""))
@@ -564,33 +563,6 @@ SlashCmdList["HUMBLE8BITARCADE"] = function(msg)
     elseif cmd == "scores" or cmd == "score" or cmd == "board" or cmd == "highscores" then
         local cfg = AIO:GetModule("ConfigUI")
         if cfg and cfg.OpenTab then cfg:OpenTab("Scores") elseif cfg and cfg.Open then cfg:Open() end
-    elseif cmd == "auradebug" then
-        local cs = _G.C_Secrets
-        local sec = cs and cs.ShouldAurasBeSecret and select(2, pcall(cs.ShouldAurasBeSecret))
-        local tf = _G.TargetFrame
-        local ac = tf and tf.GetAuraContainer and tf:GetAuraContainer()
-        if ac then
-            local pt, rel, relPt, ox, oy = ac:GetPoint(1)
-            AIO:Print(string.format("AuraContainer: shown=%s vis=%s alpha=%.2f effAlpha=%.2f size=%.0fx%.0f pt=%s->%s.%s(%.0f,%.0f) secrets=%s",
-                tostring(ac:IsShown()), tostring(ac:IsVisible()), ac:GetAlpha() or -1, ac:GetEffectiveAlpha() or -1,
-                ac:GetWidth() or 0, ac:GetHeight() or 0, tostring(pt), rel and (rel:GetName() or "anon") or "nil",
-                tostring(relPt), ox or 0, oy or 0, tostring(sec)))
-        else
-            AIO:Print("AuraContainer: nil | secrets=" .. tostring(sec))
-        end
-    elseif cmd == "castdebug" then
-        for _, n in ipairs({ "PlayerCastingBarFrame", "CastingBarFrame", "TargetFrameSpellBar" }) do
-            local f = _G[n]
-            if f then
-                local par = f:GetParent()
-                local pt, _, _, x, y = f:GetPoint(1)
-                AIO:Print(string.format("%s: shown=%s vis=%s alpha=%.2f effAlpha=%.2f parent=%s pt=%s(%.0f,%.0f)",
-                    n, tostring(f:IsShown()), tostring(f:IsVisible()), f:GetAlpha() or -1, f:GetEffectiveAlpha() or -1,
-                    par and (par:GetName() or "anon") or "nil", tostring(pt), x or 0, y or 0))
-            else
-                AIO:Print(n .. ": nil")
-            end
-        end
     elseif cmd == "reset" then
         if AIO.Mover then AIO.Mover:ResetAll() end
         AIO:Print("Unit frame positions reset to defaults.")

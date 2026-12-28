@@ -302,7 +302,7 @@ function AIO:CreateProfile(name, cloneCurrent)
         return false
     end
     if Humble8BitArcadeDB.profiles[name] then
-        AIO:Print("Profile |cFFFFFFFF" .. name .. "|r already exists — switching to it.")
+        AIO:Print("Profile |cFFFFFFFF" .. name .. "|r already exists - switching to it.")
         self:SwitchProfile(name)
         return true
     end

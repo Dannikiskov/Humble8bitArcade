@@ -289,10 +289,10 @@ function Mover:Select(key)
                 if controlBar and controlBar.Info then
                     local saved = AIO.db and AIO.db.movers and AIO.db.movers[k]
                     if entry.keepDefaultPosition and not saved then
-                        controlBar.Info:SetText(string.format("Selected: |cFFFFFFFF%s|r  (Default)  — Drag or use Arrow keys to move", entry.label))
+                        controlBar.Info:SetText(string.format("Selected: |cFFFFFFFF%s|r  (Default)  - Drag or use Arrow keys to move", entry.label))
                     else
                         local pos = saved or entry.defaultPoint
-                        controlBar.Info:SetText(string.format("Selected: |cFFFFFFFF%s|r  (X: %d, Y: %d)  — Use Arrow keys to nudge", entry.label, pos[3] or 0, pos[4] or 0))
+                        controlBar.Info:SetText(string.format("Selected: |cFFFFFFFF%s|r  (X: %d, Y: %d)  - Use Arrow keys to nudge", entry.label, pos[3] or 0, pos[4] or 0))
                     end
                 end
             else
@@ -430,7 +430,7 @@ function Mover:Unlock()
             end
         end
     end
-    AIO:Print("HUD Unlocked — drag frames or hold |cFFFFFFFFShift|r to snap to grid.")
+    AIO:Print("HUD Unlocked - drag frames or hold |cFFFFFFFFShift|r to snap to grid.")
 end
 
 function Mover:Lock()
