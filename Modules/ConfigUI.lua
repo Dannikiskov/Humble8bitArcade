@@ -1064,6 +1064,9 @@ local function buildConfigUI()
     y = addToggle(c2, y, "Hit-Flash, Portrait Shake & Wild Target K.O. Explosion", "White NES damage blinks, sword slashes & boss K.O. shatter explosion on kill.",
         function() return AIO.db.fx.hitFlash ~= false end,
         function(v) AIO.db.fx.hitFlash = v end)
+    y = addSlider(c2, y, "Hit, Sinister & Eviscerate Flash/Burst Intensity", 0.00, 1.00, 0.05,
+        function() return AIO.db.fx.fxIntensity ~= nil and AIO.db.fx.fxIntensity or 1.0 end,
+        function(v) AIO.db.fx.fxIntensity = v end, "%.2fx")
     y = addToggle(c2, y, "Living 2-Frame Breathing Portraits", "Subtle 1px stepped idle/combat bob on 8-bit class & monster portraits.",
         function() return AIO.db.fx.livingPortraits ~= false end,
         function(v) AIO.db.fx.livingPortraits = v end)

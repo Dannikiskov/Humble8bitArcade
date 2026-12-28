@@ -17,6 +17,12 @@ local portraitStep = 0
 local blinkAcc = 0
 local blinkPhase = false
 
+function FX:GetIntensity()
+    local v = AIO.db and AIO.db.fx and tonumber(AIO.db.fx.fxIntensity)
+    if v == nil then return 1.0 end
+    return math.max(0.0, math.min(1.0, v))
+end
+
 function FX:IsEnabled(subKey)
     local tbl = AIO.db and (AIO.db.fx or AIO.db.retroFX)
     if not tbl then return true end
@@ -61,9 +67,11 @@ end
 function FX:SpawnBurst(anchor, kind, r, g, b, size, offX, offY)
     if not anchor or not self:IsEnabled("sparkBursts") then return end
     if anchor.IsVisible and not anchor:IsVisible() then return end
+    local inten = self:GetIntensity()
+    if inten <= 0.01 then return end
 
     local f = acquireBurst()
-    local sz = size or 48
+    local sz = math.max(12, math.floor((size or 48) * (0.45 + 0.55 * inten) + 0.5))
     f:SetSize(sz, sz)
     f:ClearAllPoints()
     f:SetPoint("CENTER", anchor, "CENTER", offX or 0, offY or 0)
@@ -73,7 +81,7 @@ function FX:SpawnBurst(anchor, kind, r, g, b, size, offX, offY)
     local cr = type(r) == "number" and r or 1.0
     local cg = type(g) == "number" and g or 0.90
     local cb = type(b) == "number" and b or 0.45
-    f.Tex:SetVertexColor(cr, cg, cb, 0.78)
+    f.Tex:SetVertexColor(cr, cg, cb, 0.78 * inten)
     f.Tex:SetTexCoord(0, 0.25, 0, 1)
 
     f._step = 0
@@ -121,12 +129,13 @@ function FX:HitFlash(frame, chamber, withSlash)
     frame._aioFlashToken = token
 
     -- 3-step chunky NES white damage blink!
-    local alphas = { 0.88, 0.0, 0.52, 0.0 }
+    local inten = self:GetIntensity()
+    local alphas = { 0.88 * inten, 0.0, 0.52 * inten, 0.0 }
     for i = 1, #alphas do
         C_Timer.After((i - 1) * 0.055, function()
             if frame._aioFlashToken ~= token then return end
             local a = alphas[i]
-            if a > 0 then
+            if a > 0.01 then
                 flash:SetAlpha(a)
                 flash:Show()
             else
@@ -461,20 +470,21 @@ function FX:NameplateEviscerate(frame, cp)
     if frame.IsVisible and not frame:IsVisible() then return end
     cp = math.max(1, math.min(5, tonumber(cp) or 1))
 
+    local inten = self:GetIntensity()
     local flash = ensureFlashTex(frame)
     local fToken = (frame._aioFlashToken or 0) + 1
     frame._aioFlashToken = fToken
     local steps = {
-        { 1.00, 1.00, 1.00, 0.92 },
-        { 1.00, (cp >= 4) and 0.22 or 0.45, 0.16, 0.78 },
-        { 1.00, 0.90, 0.35, 0.55 },
+        { 1.00, 1.00, 1.00, 0.92 * inten },
+        { 1.00, (cp >= 4) and 0.22 or 0.45, 0.16, 0.78 * inten },
+        { 1.00, 0.90, 0.35, 0.55 * inten },
         { 1.00, 1.00, 1.00, 0.00 },
     }
     for i = 1, #steps do
         C_Timer.After((i - 1) * 0.05, function()
             if frame._aioFlashToken ~= fToken then return end
             local c = steps[i]
-            if c[4] > 0 then
+            if c[4] > 0.01 then
                 flash:SetVertexColor(c[1], c[2], c[3], 1)
                 flash:SetAlpha(c[4])
                 flash:Show()
@@ -640,19 +650,20 @@ function FX:SinisterStrikeHit(targetFrame, chamber)
     if targetFrame.IsVisible and not targetFrame:IsVisible() then return end
 
     -- Punchy amber-white 2-step flash on Target
+    local inten = self:GetIntensity()
     local flash = ensureFlashTex(targetFrame)
     local fToken = (targetFrame._aioFlashToken or 0) + 1
     targetFrame._aioFlashToken = fToken
     local steps = {
-        { 1.00, 0.92, 0.55, 0.85 },
-        { 1.00, 0.65, 0.18, 0.50 },
+        { 1.00, 0.92, 0.55, 0.85 * inten },
+        { 1.00, 0.65, 0.18, 0.50 * inten },
         { 1.00, 1.00, 1.00, 0.00 },
     }
     for i = 1, #steps do
         C_Timer.After((i - 1) * 0.05, function()
             if targetFrame._aioFlashToken ~= fToken then return end
             local c = steps[i]
-            if c[4] > 0 then
+            if c[4] > 0.01 then
                 flash:SetVertexColor(c[1], c[2], c[3], 1)
                 flash:SetAlpha(c[4])
                 flash:Show()

@@ -20,6 +20,7 @@ AIO.Defaults = {
     },
     fx = {
         hitFlash        = true,
+        fxIntensity     = 1.0,
         sparkleBursts   = true,
         livingPortraits = true,
         animatedSparks  = true,
