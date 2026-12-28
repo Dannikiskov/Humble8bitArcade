@@ -469,6 +469,58 @@ local function buildConfigUI()
     local function fmtScore(n) return AIO:FormatScore(n) end
     local function fmtCopper(copper) return AIO:FormatCopperShort(copper) end
 
+    local clearConfirmFrame
+    local pendingClearMode
+    local function showClearConfirm(mode)
+        pendingClearMode = mode
+        local modeLabel = (mode == "multi") and "Multi-Kill (2+)" or "Single-Kill (1v1)"
+        if not clearConfirmFrame then
+            local cf = CreateFrame("Frame", "H8AClearScoresConfirm", UIParent)
+            cf:SetSize(340, 132)
+            cf:SetPoint("CENTER")
+            cf:SetFrameStrata("FULLSCREEN_DIALOG")
+            cf:EnableMouse(true)
+            AIO.Theme:StylePanel(cf, { accentRim = true, alpha = 1.0 })
+            if UISpecialFrames then
+                tinsert(UISpecialFrames, "H8AClearScoresConfirm")
+            end
+
+            local hdr = cf:CreateFontString(nil, "OVERLAY")
+            hdr:SetPoint("TOP", cf, "TOP", 0, -14)
+            styleUIFont(hdr, 14, "OUTLINE", "accent")
+            hdr:SetText("Confirm Clear High Scores")
+
+            local msg = cf:CreateFontString(nil, "OVERLAY")
+            msg:SetPoint("TOPLEFT", cf, "TOPLEFT", 18, -42)
+            msg:SetPoint("TOPRIGHT", cf, "TOPRIGHT", -18, -42)
+            msg:SetJustifyH("CENTER")
+            styleUIFont(msg, 11, "OUTLINE", "text")
+            cf.Msg = msg
+
+            local yesBtn = makeUIButton(cf, "Yes, Clear", 120, 26, function()
+                cf:Hide()
+                if pendingClearMode then
+                    AIO:ClearScoreboard(pendingClearMode)
+                    AIO:Print("Cleared " .. ((pendingClearMode == "multi") and "Multi-Kill" or "Single-Kill") .. " high scores.")
+                    pendingClearMode = nil
+                end
+            end)
+            yesBtn:SetPoint("BOTTOMLEFT", cf, "BOTTOMLEFT", 36, 16)
+            AIO.Theme:SetBorderColor(yesBtn, 0.95, 0.28, 0.24, 1, true)
+
+            local noBtn = makeUIButton(cf, "Cancel", 120, 26, function()
+                pendingClearMode = nil
+                cf:Hide()
+            end)
+            noBtn:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -36, 16)
+
+            clearConfirmFrame = cf
+        end
+        clearConfirmFrame.Msg:SetText("Clear all saved |cFFFFD63D" .. modeLabel .. "|r high scores?\nThis cannot be undone.")
+        clearConfirmFrame:Show()
+        if AIO.FX and AIO.FX.MenuPop then AIO.FX:MenuPop(clearConfirmFrame) end
+    end
+
     local function buildScorePane(sf, mode, hdrTitle, hdrSub, clearLabel)
         local cSc = sf.Content
         local sy = addSectionHeader(cSc, -4, hdrTitle, hdrSub)
@@ -478,7 +530,7 @@ local function buildConfigUI()
         styleUIFont(summaryFS, 10, "OUTLINE", "accent")
 
         local clearBtn = makeUIButton(cSc, clearLabel, 104, 22, function()
-            AIO:ClearScoreboard(mode)
+            showClearConfirm(mode)
         end)
         clearBtn:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -10, sy + 4)
         sy = sy - 26
