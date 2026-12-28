@@ -67,6 +67,14 @@ local function countActiveEnemies()
     return math.max(1, n)
 end
 
+local function countTotalCombatEnemies()
+    local n = 0
+    for _ in pairs(activeFights) do
+        n = n + 1
+    end
+    return math.max(1, n)
+end
+
 local HEAT_WINDOW = 4.0 -- Rolling window for live events/sec calculation
 local comboState = {
     hits = 0,
@@ -425,7 +433,9 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     fight.recorded = true
 
     local now = GetTime()
-    local sb = AIO:GetScoreboard()
+    local totalFoes = math.max(countTotalCombatEnemies(), combatKills + (isKill and 1 or 0))
+    local isMulti = (totalFoes >= 2)
+    local sb = AIO:GetScoreboard(isMulti and "multi" or "single")
     local prevBest = (sb[name] and sb[name].bestScore) or 0
 
     local peakIdx = math.max(1, fight.peakRankIdx or comboState.rankIdx or 1)
@@ -442,6 +452,8 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
             multiBonus, multiTag = 1000, "TRIPLE K.O."
         elseif combatKills >= 4 then
             multiBonus, multiTag = 1500, "MULTI K.O."
+        elseif isMulti then
+            multiTag = string.format("MULTI PULL (x%d)", totalFoes)
         end
         finalScore = finalScore + multiBonus
     end
@@ -455,12 +467,16 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     if multiBonus > 0 then mParts[#mParts + 1] = "+" .. multiBonus end
     local modLine = table.concat(mParts, "  ")
 
-    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0)
-    if isKill then AIO.LastKilledEnemyName = name end
+    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, isMulti, totalFoes)
+    if isKill then
+        AIO.LastKilledEnemyName = name
+        AIO.LastKilledWasMulti = isMulti
+    end
     if isKill or forceRecap then
         showStageClearTally(name, finalScore, peakRank, paceLine, modLine, multiTag or (not isKill and "* COMBAT RECAP *" or nil), prevBest, isKill and isNewRecord)
         if isKill and isNewRecord then
-            AIO:Print("|cFFFFD63D* NEW HIGH SCORE *|r vs |cFFFFFFFF" .. name .. "|r: |cFF44FF88" .. formatArcadeScore(finalScore) .. "|r (x" .. string.format("%.1f", totalMod) .. ", Rank " .. peakRank .. ") — type |cFFFFFFFF/h8a scores|r")
+            local recTag = isMulti and ("* NEW MULTI HIGH SCORE (x" .. totalFoes .. ") *") or "* NEW HIGH SCORE *"
+            AIO:Print("|cFFFFD63D" .. recTag .. "|r vs |cFFFFFFFF" .. name .. "|r: |cFF44FF88" .. formatArcadeScore(finalScore) .. "|r (x" .. string.format("%.1f", totalMod) .. ", Rank " .. peakRank .. ") - type |cFFFFFFFF/h8a scores|r")
         end
     end
 end

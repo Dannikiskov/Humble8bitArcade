@@ -145,24 +145,32 @@ function AIO:InitDatabase()
     if type(Humble8BitArcadeDB.scoreboard) ~= "table" then
         Humble8BitArcadeDB.scoreboard = {}
     end
+    if type(Humble8BitArcadeDB.multiScoreboard) ~= "table" then
+        Humble8BitArcadeDB.multiScoreboard = {}
+    end
     AIO.db = Humble8BitArcadeDB.profiles[pname]
     AIO.charDB = Humble8BitArcadeCharDB
 end
 
-function AIO:GetScoreboard()
+function AIO:GetScoreboard(mode)
     if type(Humble8BitArcadeDB) ~= "table" then Humble8BitArcadeDB = {} end
+    if mode == "multi" then
+        if type(Humble8BitArcadeDB.multiScoreboard) ~= "table" then Humble8BitArcadeDB.multiScoreboard = {} end
+        return Humble8BitArcadeDB.multiScoreboard
+    end
     if type(Humble8BitArcadeDB.scoreboard) ~= "table" then Humble8BitArcadeDB.scoreboard = {} end
     return Humble8BitArcadeDB.scoreboard
 end
 
-function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken)
+function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken, isMulti, foeCount)
     if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false end
     score = math.floor(tonumber(score) or 0)
     if score <= 0 then return false end
     local hits = (type(hitsTaken) == "number") and math.max(0, math.floor(hitsTaken)) or nil
     local cleanDur = (type(durationSec) == "number" and durationSec >= 0) and math.max(0.1, durationSec) or nil
+    local foes = (isMulti and math.max(2, math.floor(tonumber(foeCount) or 2))) or 1
 
-    local sb = self:GetScoreboard()
+    local sb = self:GetScoreboard(isMulti and "multi" or "single")
     local entry = sb[enemyName]
     local isNewRecord = false
     if not entry then
@@ -174,6 +182,7 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
             fastestSec = (isKill and cleanDur) or nil,
             minHitsTaken = (isKill and hits) or nil,
             maxHitsTaken = hits,
+            maxFoes = isMulti and foes or nil,
             lastScore = score,
             lastDate = date and date("%m/%d") or "",
         }
@@ -184,6 +193,9 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
             entry.bestScore = score
             entry.bestRank = peakRank or entry.bestRank or "C"
             isNewRecord = true
+        end
+        if isMulti and foes > (entry.maxFoes or 0) then
+            entry.maxFoes = foes
         end
         if hits ~= nil and (entry.maxHitsTaken == nil or hits > entry.maxHitsTaken) then
             entry.maxHitsTaken = hits
@@ -204,36 +216,53 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
     return isNewRecord, entry
 end
 
-function AIO:RecordEnemyLoot(enemyName, itemName, itemLink, copperVal, quality)
+function AIO:RecordEnemyLoot(enemyName, itemName, itemLink, copperVal, quality, isMulti)
     if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false end
     copperVal = math.floor(tonumber(copperVal) or 0)
     if copperVal <= 0 or not itemName or itemName == "" then return false end
 
-    local sb = self:GetScoreboard()
-    local entry = sb[enemyName]
-    if not entry then
-        entry = {
-            name = enemyName,
-            bestScore = 0,
-            bestRank = "C",
-            kills = 0,
-        }
-        sb[enemyName] = entry
+    local function applyLoot(sb, createIfMissing)
+        local entry = sb[enemyName]
+        if not entry then
+            if not createIfMissing then return false end
+            entry = {
+                name = enemyName,
+                bestScore = 0,
+                bestRank = "C",
+                kills = 0,
+            }
+            sb[enemyName] = entry
+        end
+        if copperVal > (entry.bestLootValue or 0) then
+            entry.bestLootValue = copperVal
+            entry.bestLootName = itemName
+            entry.bestLootLink = itemLink
+            entry.bestLootQuality = tonumber(quality) or 1
+            return true
+        end
+        return false
     end
-    if copperVal > (entry.bestLootValue or 0) then
-        entry.bestLootValue = copperVal
-        entry.bestLootName = itemName
-        entry.bestLootLink = itemLink
-        entry.bestLootQuality = tonumber(quality) or 1
+
+    local updated = applyLoot(self:GetScoreboard(isMulti and "multi" or "single"), true)
+    -- Also update the other board if an entry for this mob already exists there
+    local otherUpdated = applyLoot(self:GetScoreboard(isMulti and "single" or "multi"), false)
+    if updated or otherUpdated then
         AIO:FireCallback("SCOREBOARD_UPDATED")
         return true
     end
     return false
 end
 
-function AIO:ClearScoreboard()
+function AIO:ClearScoreboard(mode)
     if type(Humble8BitArcadeDB) == "table" then
-        Humble8BitArcadeDB.scoreboard = {}
+        if mode == "multi" then
+            Humble8BitArcadeDB.multiScoreboard = {}
+        elseif mode == "single" then
+            Humble8BitArcadeDB.scoreboard = {}
+        else
+            Humble8BitArcadeDB.scoreboard = {}
+            Humble8BitArcadeDB.multiScoreboard = {}
+        end
     end
     AIO:FireCallback("SCOREBOARD_UPDATED")
 end

@@ -458,242 +458,272 @@ local function buildConfigUI()
     finalizePage(sfDmgBan, y)
     pages.CombatText = pDmg
 
-    -- TAB 3: PERSISTENT MOB INDEX & ARCADE HIGH SCORES
-    local pSc = makeScrollPage(contentArea, "Scores")
-    local cSc = pSc.Content
-    local sy = addSectionHeader(cSc, -4, "Mob Index & High Scores", "Tracks every enemy: Best Score, Shortest Kill, Fewest Hits Taken & Highest-Value Loot (/h8a scores).")
+    -- TAB 4: PERSISTENT MOB INDEX & ARCADE HIGH SCORES (Top Sub-Panes: Single Kills | Multi Kills)
+    local pSc = AIO.UI:CreateTabbedPage(contentArea, "Scores", {
+        { key = "Single", label = "Single Kills (1v1)" },
+        { key = "Multi",  label = "Multi Kills (2+)" },
+    })
 
-    local summaryFS = cSc:CreateFontString(nil, "OVERLAY")
-    summaryFS:SetPoint("TOPLEFT", cSc, "TOPLEFT", 6, sy)
-    styleUIFont(summaryFS, 10, "OUTLINE", "accent")
-
-    local clearBtn = makeUIButton(cSc, "Clear Index", 96, 22, function()
-        AIO:ClearScoreboard()
-    end)
-    clearBtn:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -10, sy + 4)
-    sy = sy - 26
-
-    -- Mob Filter Box + Sort Buttons
-    local mobFilter = ""
-    local mobSort = "score" -- "score", "fastest", "hits", "loot", "name"
-
-    local mBox = CreateFrame("EditBox", "H8AMobIndexSearch", cSc, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    mBox:SetSize(156, 22)
-    mBox:SetPoint("TOPLEFT", cSc, "TOPLEFT", 6, sy)
-    mBox:SetAutoFocus(false)
-    mBox:SetMaxLetters(32)
-    mBox:SetTextInsets(6, 6, 0, 0)
-    AIO.Theme:StylePanel(mBox, { alt = true, noShadow = true, noSheen = true, borderSize = 1 })
-    styleUIFont(mBox, 10, "OUTLINE", "text")
-
-    local mPh = mBox:CreateFontString(nil, "OVERLAY")
-    mPh:SetPoint("LEFT", mBox, "LEFT", 6, 0)
-    styleUIFont(mPh, 9, "OUTLINE", "textMuted")
-    mPh:SetText("Filter mob...")
-
-    local rebuildScoreRows
-    local sortBtns = {}
-    local sortDefs = {
-        { key = "score",    label = "Score",    w = 56 },
-        { key = "fastest",  label = "Fast",     w = 48 },
-        { key = "hits",     label = "Hits",     w = 50 },
-        { key = "loot",     label = "Loot",     w = 48 },
-        { key = "name",     label = "A-Z",      w = 40 },
-    }
-    local sx = 168
-    for i = 1, #sortDefs do
-        local sd = sortDefs[i]
-        local sbBtn = makeUIButton(cSc, sd.label, sd.w, 22, function()
-            mobSort = sd.key
-            if rebuildScoreRows then rebuildScoreRows() end
-        end)
-        sbBtn:SetPoint("TOPLEFT", cSc, "TOPLEFT", sx, sy)
-        sbBtn._sortKey = sd.key
-        sortBtns[i] = sbBtn
-        sx = sx + sd.w + 4
-    end
-    sy = sy - 28
-
-    -- Table Column Headers
-    local hdrRow = CreateFrame("Frame", nil, cSc)
-    hdrRow:SetPoint("TOPLEFT", cSc, "TOPLEFT", 4, sy)
-    hdrRow:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -8, sy)
-    hdrRow:SetHeight(20)
-    local function mkCol(parent, x, w, txt, just, colKey)
-        local fs = parent:CreateFontString(nil, "OVERLAY")
-        fs:SetPoint("LEFT", parent, "LEFT", x, 0)
-        fs:SetWidth(w)
-        fs:SetJustifyH(just or "LEFT")
-        fs:SetWordWrap(false)
-        styleUIFont(fs, 9, "OUTLINE", colKey or "textMuted")
-        fs:SetText(txt)
-        return fs
-    end
-    mkCol(hdrRow,   4,  24, "#",        "LEFT")
-    mkCol(hdrRow,  30, 140, "ENEMY",    "LEFT")
-    mkCol(hdrRow, 172,  66, "SCORE",    "RIGHT")
-    mkCol(hdrRow, 240,  32, "RNK",      "CENTER")
-    mkCol(hdrRow, 274,  48, "FAST",     "RIGHT")
-    mkCol(hdrRow, 324,  48, "HITS",     "RIGHT")
-    mkCol(hdrRow, 376, 118, "BEST LOOT","RIGHT")
-    sy = sy - 22
-
-    local scoreRows = {}
     local rankColors = AIO.RANK_COLORS
     local qualColors = AIO.QUALITY_COLORS
     local function fmtScore(n) return AIO:FormatScore(n) end
     local function fmtCopper(copper) return AIO:FormatCopperShort(copper) end
 
-    rebuildScoreRows = function()
-        local p = AIO.Theme:Get()
-        for i = 1, #sortBtns do
-            local b = sortBtns[i]
-            if b._sortKey == mobSort then
-                AIO.Theme:SetBorderColor(b, p.accent[1], p.accent[2], p.accent[3], 1, true)
-            else
-                AIO.Theme:SetBorderColor(b, p.border[1], p.border[2], p.border[3], 0.75, true)
-            end
+    local function buildScorePane(sf, mode, hdrTitle, hdrSub, clearLabel)
+        local cSc = sf.Content
+        local sy = addSectionHeader(cSc, -4, hdrTitle, hdrSub)
+
+        local summaryFS = cSc:CreateFontString(nil, "OVERLAY")
+        summaryFS:SetPoint("TOPLEFT", cSc, "TOPLEFT", 6, sy)
+        styleUIFont(summaryFS, 10, "OUTLINE", "accent")
+
+        local clearBtn = makeUIButton(cSc, clearLabel, 104, 22, function()
+            AIO:ClearScoreboard(mode)
+        end)
+        clearBtn:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -10, sy + 4)
+        sy = sy - 26
+
+        local mobFilter = ""
+        local mobSort = "score"
+
+        local mBox = CreateFrame("EditBox", "H8AMobIndexSearch_" .. mode, cSc, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        mBox:SetSize(156, 22)
+        mBox:SetPoint("TOPLEFT", cSc, "TOPLEFT", 6, sy)
+        mBox:SetAutoFocus(false)
+        mBox:SetMaxLetters(32)
+        mBox:SetTextInsets(6, 6, 0, 0)
+        AIO.Theme:StylePanel(mBox, { alt = true, noShadow = true, noSheen = true, borderSize = 1 })
+        styleUIFont(mBox, 10, "OUTLINE", "text")
+
+        local mPh = mBox:CreateFontString(nil, "OVERLAY")
+        mPh:SetPoint("LEFT", mBox, "LEFT", 6, 0)
+        styleUIFont(mPh, 9, "OUTLINE", "textMuted")
+        mPh:SetText("Filter mob...")
+
+        local rebuildScoreRows
+        local sortBtns = {}
+        local sortDefs = {
+            { key = "score",    label = "Score",    w = 56 },
+            { key = "fastest",  label = "Fast",     w = 48 },
+            { key = "hits",     label = "Hits",     w = 50 },
+            { key = "loot",     label = "Loot",     w = 48 },
+            { key = "name",     label = "A-Z",      w = 40 },
+        }
+        local sx = 168
+        for i = 1, #sortDefs do
+            local sd = sortDefs[i]
+            local sbBtn = makeUIButton(cSc, sd.label, sd.w, 22, function()
+                mobSort = sd.key
+                if rebuildScoreRows then rebuildScoreRows() end
+            end)
+            sbBtn:SetPoint("TOPLEFT", cSc, "TOPLEFT", sx, sy)
+            sbBtn._sortKey = sd.key
+            sortBtns[i] = sbBtn
+            sx = sx + sd.w + 4
         end
+        sy = sy - 28
 
-        local sb = AIO:GetScoreboard()
-        local list = {}
-        local totalKills, topScore, totalMobs = 0, 0, 0
-        local q = strtrim(string.lower(mobFilter or ""))
-        for name, e in pairs(sb) do
-            if type(e) == "table" and ((e.bestScore or 0) > 0 or (e.bestLootValue or 0) > 0) then
-                totalMobs = totalMobs + 1
-                totalKills = totalKills + (e.kills or 0)
-                if (e.bestScore or 0) > topScore then topScore = e.bestScore end
-                local ename = e.name or name
-                if q == "" or string.find(string.lower(ename), q, 1, true) then
-                    list[#list + 1] = {
-                        name = ename,
-                        bestScore = e.bestScore or 0,
-                        bestRank = e.bestRank or "C",
-                        kills = e.kills or 0,
-                        fastestSec = e.fastestSec,
-                        minHitsTaken = e.minHitsTaken,
-                        maxHitsTaken = e.maxHitsTaken,
-                        bestLootValue = e.bestLootValue or 0,
-                        bestLootName = e.bestLootName,
-                        bestLootLink = e.bestLootLink,
-                        bestLootQuality = e.bestLootQuality or 1,
-                    }
-                end
-            end
+        local hdrRow = CreateFrame("Frame", nil, cSc)
+        hdrRow:SetPoint("TOPLEFT", cSc, "TOPLEFT", 4, sy)
+        hdrRow:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -8, sy)
+        hdrRow:SetHeight(20)
+        local function mkCol(parent, x, w, txt, just, colKey)
+            local fs = parent:CreateFontString(nil, "OVERLAY")
+            fs:SetPoint("LEFT", parent, "LEFT", x, 0)
+            fs:SetWidth(w)
+            fs:SetJustifyH(just or "LEFT")
+            fs:SetWordWrap(false)
+            styleUIFont(fs, 9, "OUTLINE", colKey or "textMuted")
+            fs:SetText(txt)
+            return fs
         end
+        mkCol(hdrRow,   4,  24, "#",        "LEFT")
+        mkCol(hdrRow,  30, 140, "ENEMY",    "LEFT")
+        mkCol(hdrRow, 172,  66, "SCORE",    "RIGHT")
+        mkCol(hdrRow, 240,  32, "RNK",      "CENTER")
+        mkCol(hdrRow, 274,  48, "FAST",     "RIGHT")
+        mkCol(hdrRow, 324,  48, "HITS",     "RIGHT")
+        mkCol(hdrRow, 376, 118, "BEST LOOT","RIGHT")
+        sy = sy - 22
 
-        if mobSort == "fastest" then
-            table.sort(list, function(a, b) return (a.fastestSec or 99999) < (b.fastestSec or 99999) end)
-        elseif mobSort == "hits" then
-            table.sort(list, function(a, b) return (a.minHitsTaken or 999) < (b.minHitsTaken or 999) end)
-        elseif mobSort == "loot" then
-            table.sort(list, function(a, b) return (a.bestLootValue or 0) > (b.bestLootValue or 0) end)
-        elseif mobSort == "name" then
-            table.sort(list, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
-        else
-            table.sort(list, function(a, b) return a.bestScore > b.bestScore end)
-        end
+        local scoreRows = {}
 
-        summaryFS:SetText(string.format("Mobs Indexed: %d   |   Top Score: %s   |   Total K.O.s: %d", totalMobs, fmtScore(topScore), totalKills))
-
-        local maxShow = math.min(60, #list)
-        for i = 1, maxShow do
-            local e = list[i]
-            local row = scoreRows[i]
-            if not row then
-                row = CreateFrame("Frame", nil, cSc)
-                row:SetHeight(22)
-                row:SetPoint("TOPLEFT", cSc, "TOPLEFT", 4, sy - (i - 1) * 24)
-                row:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -8, sy - (i - 1) * 24)
-                row:EnableMouse(true)
-                local rbg = row:CreateTexture(nil, "BACKGROUND")
-                rbg._aioKeep = true
-                rbg:SetAllPoints(row)
-                rbg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0.08)
-                row.Num   = mkCol(row,   4,  24, "", "LEFT",   "accent")
-                row.Name  = mkCol(row,  30, 140, "", "LEFT",   "text")
-                row.Score = mkCol(row, 172,  66, "", "RIGHT",  "accent")
-                row.Rank  = mkCol(row, 240,  32, "", "CENTER", "accent")
-                row.Time  = mkCol(row, 274,  48, "", "RIGHT",  "textMuted")
-                row.Hits  = mkCol(row, 324,  48, "", "RIGHT",  "text")
-                row.Loot  = mkCol(row, 376, 118, "", "RIGHT",  "text")
-                row:SetScript("OnEnter", function(selfRow)
-                    local d = selfRow._entry
-                    if not d then return end
-                    GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
-                    if d.bestLootLink then
-                        pcall(GameTooltip.SetHyperlink, GameTooltip, d.bestLootLink)
-                        GameTooltip:AddLine(" ")
-                        GameTooltip:AddLine("Dropped by: " .. d.name .. " (" .. tostring(d.kills) .. " K.O.s)", 0.96, 0.82, 0.30)
-                        GameTooltip:AddLine("Vendor Value: " .. fmtCopper(d.bestLootValue), 1, 0.92, 0.45)
-                    else
-                        GameTooltip:AddLine(d.name, 1, 0.86, 0.25)
-                        GameTooltip:AddLine("K.O.s: " .. tostring(d.kills), 0.9, 0.9, 0.92)
-                        GameTooltip:AddLine("No item loot recorded yet.", 0.65, 0.65, 0.68)
-                    end
-                    if d.minHitsTaken ~= nil then
-                        GameTooltip:AddLine(string.format("Hits Taken: %d best / %d worst", d.minHitsTaken, d.maxHitsTaken or d.minHitsTaken), 0.78, 0.84, 0.94)
-                    end
-                    GameTooltip:Show()
-                end)
-                row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-                scoreRows[i] = row
-            end
-            row._entry = e
-            row.Num:SetText("#" .. i)
-            if i == 1 then row.Num:SetTextColor(1.00, 0.88, 0.22)
-            elseif i == 2 then row.Num:SetTextColor(0.84, 0.88, 0.94)
-            elseif i == 3 then row.Num:SetTextColor(0.86, 0.54, 0.26)
-            else row.Num:SetTextColor(0.68, 0.66, 0.62) end
-            row.Name:SetText(e.name)
-            row.Score:SetText(fmtScore(e.bestScore))
-            local rc = rankColors[e.bestRank] or rankColors.C
-            row.Rank:SetText(e.bestRank)
-            row.Rank:SetTextColor(rc[1], rc[2], rc[3])
-            row.Time:SetText(e.fastestSec and string.format("%.1fs", e.fastestSec) or "-")
-            if e.minHitsTaken ~= nil then
-                row.Hits:SetText(tostring(e.minHitsTaken))
-                if e.minHitsTaken == 0 then
-                    row.Hits:SetTextColor(0.32, 0.96, 0.44) -- Flawless / Untouched!
-                elseif e.minHitsTaken <= 2 then
-                    row.Hits:SetTextColor(1.00, 0.84, 0.22) -- Clean!
+        rebuildScoreRows = function()
+            local p = AIO.Theme:Get()
+            for i = 1, #sortBtns do
+                local b = sortBtns[i]
+                if b._sortKey == mobSort then
+                    AIO.Theme:SetBorderColor(b, p.accent[1], p.accent[2], p.accent[3], 1, true)
                 else
-                    row.Hits:SetTextColor(1.00, 0.28, 0.24) -- Rough fight!
+                    AIO.Theme:SetBorderColor(b, p.border[1], p.border[2], p.border[3], 0.75, true)
                 end
-            else
-                row.Hits:SetText("-")
-                row.Hits:SetTextColor(0.65, 0.65, 0.68)
             end
-            if (e.bestLootValue or 0) > 0 and e.bestLootName then
-                local qc = qualColors[e.bestLootQuality] or qualColors[1]
-                row.Loot:SetText(fmtCopper(e.bestLootValue) .. " " .. e.bestLootName)
-                row.Loot:SetTextColor(qc[1], qc[2], qc[3])
-            else
-                row.Loot:SetText("-")
-                row.Loot:SetTextColor(0.55, 0.55, 0.58)
+
+            local sb = AIO:GetScoreboard(mode)
+            local list = {}
+            local totalKills, topScore, totalMobs = 0, 0, 0
+            local q = strtrim(string.lower(mobFilter or ""))
+            for name, e in pairs(sb) do
+                if type(e) == "table" and ((e.bestScore or 0) > 0 or (e.bestLootValue or 0) > 0) then
+                    totalMobs = totalMobs + 1
+                    totalKills = totalKills + (e.kills or 0)
+                    if (e.bestScore or 0) > topScore then topScore = e.bestScore end
+                    local ename = e.name or name
+                    if q == "" or string.find(string.lower(ename), q, 1, true) then
+                        list[#list + 1] = {
+                            name = ename,
+                            bestScore = e.bestScore or 0,
+                            bestRank = e.bestRank or "C",
+                            kills = e.kills or 0,
+                            fastestSec = e.fastestSec,
+                            minHitsTaken = e.minHitsTaken,
+                            maxHitsTaken = e.maxHitsTaken,
+                            maxFoes = e.maxFoes,
+                            bestLootValue = e.bestLootValue or 0,
+                            bestLootName = e.bestLootName,
+                            bestLootLink = e.bestLootLink,
+                            bestLootQuality = e.bestLootQuality or 1,
+                        }
+                    end
+                end
             end
-            row:Show()
+
+            if mobSort == "fastest" then
+                table.sort(list, function(a, b) return (a.fastestSec or 99999) < (b.fastestSec or 99999) end)
+            elseif mobSort == "hits" then
+                table.sort(list, function(a, b) return (a.minHitsTaken or 999) < (b.minHitsTaken or 999) end)
+            elseif mobSort == "loot" then
+                table.sort(list, function(a, b) return (a.bestLootValue or 0) > (b.bestLootValue or 0) end)
+            elseif mobSort == "name" then
+                table.sort(list, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
+            else
+                table.sort(list, function(a, b) return a.bestScore > b.bestScore end)
+            end
+
+            local lblPrefix = (mode == "multi") and "Multi Mobs" or "Solo Mobs"
+            summaryFS:SetText(string.format("%s: %d   |   Top Score: %s   |   K.O.s: %d", lblPrefix, totalMobs, fmtScore(topScore), totalKills))
+
+            local maxShow = math.min(60, #list)
+            for i = 1, maxShow do
+                local e = list[i]
+                local row = scoreRows[i]
+                if not row then
+                    row = CreateFrame("Frame", nil, cSc)
+                    row:SetHeight(22)
+                    row:SetPoint("TOPLEFT", cSc, "TOPLEFT", 4, sy - (i - 1) * 24)
+                    row:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -8, sy - (i - 1) * 24)
+                    row:EnableMouse(true)
+                    local rbg = row:CreateTexture(nil, "BACKGROUND")
+                    rbg._aioKeep = true
+                    rbg:SetAllPoints(row)
+                    rbg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0.08)
+                    row.Num   = mkCol(row,   4,  24, "", "LEFT",   "accent")
+                    row.Name  = mkCol(row,  30, 140, "", "LEFT",   "text")
+                    row.Score = mkCol(row, 172,  66, "", "RIGHT",  "accent")
+                    row.Rank  = mkCol(row, 240,  32, "", "CENTER", "accent")
+                    row.Time  = mkCol(row, 274,  48, "", "RIGHT",  "textMuted")
+                    row.Hits  = mkCol(row, 324,  48, "", "RIGHT",  "text")
+                    row.Loot  = mkCol(row, 376, 118, "", "RIGHT",  "text")
+                    row:SetScript("OnEnter", function(selfRow)
+                        local d = selfRow._entry
+                        if not d then return end
+                        GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
+                        if d.bestLootLink then
+                            pcall(GameTooltip.SetHyperlink, GameTooltip, d.bestLootLink)
+                            GameTooltip:AddLine(" ")
+                            GameTooltip:AddLine("Dropped by: " .. d.name .. " (" .. tostring(d.kills) .. " K.O.s)", 0.96, 0.82, 0.30)
+                            GameTooltip:AddLine("Vendor Value: " .. fmtCopper(d.bestLootValue), 1, 0.92, 0.45)
+                        else
+                            GameTooltip:AddLine(d.name, 1, 0.86, 0.25)
+                            GameTooltip:AddLine("K.O.s: " .. tostring(d.kills), 0.9, 0.9, 0.92)
+                            GameTooltip:AddLine("No item loot recorded yet.", 0.65, 0.65, 0.68)
+                        end
+                        if d.maxFoes and d.maxFoes >= 2 then
+                            GameTooltip:AddLine(string.format("Peak Multi-Pull: x%d enemies", d.maxFoes), 1.00, 0.68, 0.24)
+                        end
+                        if d.minHitsTaken ~= nil then
+                            GameTooltip:AddLine(string.format("Hits Taken: %d best / %d worst", d.minHitsTaken, d.maxHitsTaken or d.minHitsTaken), 0.78, 0.84, 0.94)
+                        end
+                        GameTooltip:Show()
+                    end)
+                    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                    scoreRows[i] = row
+                end
+                row._entry = e
+                row.Num:SetText("#" .. i)
+                if i == 1 then row.Num:SetTextColor(1.00, 0.88, 0.22)
+                elseif i == 2 then row.Num:SetTextColor(0.84, 0.88, 0.94)
+                elseif i == 3 then row.Num:SetTextColor(0.86, 0.54, 0.26)
+                else row.Num:SetTextColor(0.68, 0.66, 0.62) end
+                local displayName = (mode == "multi" and e.maxFoes and e.maxFoes >= 2)
+                    and (e.name .. " |cFFFFAE3D(x" .. e.maxFoes .. ")|r")
+                    or e.name
+                row.Name:SetText(displayName)
+                row.Score:SetText(fmtScore(e.bestScore))
+                local rc = rankColors[e.bestRank] or rankColors.C
+                row.Rank:SetText(e.bestRank)
+                row.Rank:SetTextColor(rc[1], rc[2], rc[3])
+                row.Time:SetText(e.fastestSec and string.format("%.1fs", e.fastestSec) or "-")
+                if e.minHitsTaken ~= nil then
+                    row.Hits:SetText(tostring(e.minHitsTaken))
+                    if e.minHitsTaken == 0 then
+                        row.Hits:SetTextColor(0.32, 0.96, 0.44)
+                    elseif e.minHitsTaken <= 2 then
+                        row.Hits:SetTextColor(1.00, 0.84, 0.22)
+                    else
+                        row.Hits:SetTextColor(1.00, 0.28, 0.24)
+                    end
+                else
+                    row.Hits:SetText("-")
+                    row.Hits:SetTextColor(0.65, 0.65, 0.68)
+                end
+                if (e.bestLootValue or 0) > 0 and e.bestLootName then
+                    local qc = qualColors[e.bestLootQuality] or qualColors[1]
+                    row.Loot:SetText(fmtCopper(e.bestLootValue) .. " " .. e.bestLootName)
+                    row.Loot:SetTextColor(qc[1], qc[2], qc[3])
+                else
+                    row.Loot:SetText("-")
+                    row.Loot:SetTextColor(0.55, 0.55, 0.58)
+                end
+                row:Show()
+            end
+            for i = maxShow + 1, #scoreRows do
+                scoreRows[i]:Hide()
+            end
+            finalizePage(sf, sy - maxShow * 24 - 24)
         end
-        for i = maxShow + 1, #scoreRows do
-            scoreRows[i]:Hide()
-        end
-        finalizePage(pSc, sy - maxShow * 24 - 24)
+
+        mBox:SetScript("OnTextChanged", function(self)
+            mobFilter = self:GetText() or ""
+            mPh:SetShown(mobFilter == "")
+            rebuildScoreRows()
+        end)
+        mBox:SetScript("OnEscapePressed", function(self)
+            self:SetText("")
+            self:ClearFocus()
+        end)
+
+        rebuildScoreRows()
+        registerRefresh(rebuildScoreRows)
+        AIO:RegisterCallback("SCOREBOARD_UPDATED", rebuildScoreRows)
     end
 
-    mBox:SetScript("OnTextChanged", function(self)
-        mobFilter = self:GetText() or ""
-        mPh:SetShown(mobFilter == "")
-        rebuildScoreRows()
-    end)
-    mBox:SetScript("OnEscapePressed", function(self)
-        self:SetText("")
-        self:ClearFocus()
-    end)
-
-    rebuildScoreRows()
-    registerRefresh(rebuildScoreRows)
-    AIO:RegisterCallback("SCOREBOARD_UPDATED", rebuildScoreRows)
+    AIO.UI:SetBuildContext("Scores", "Single", "Single Kills", pSc.SubPages.Single)
+    buildScorePane(
+        pSc.SubPages.Single,
+        "single",
+        "Single-Kill High Scores (1v1)",
+        "Clean 1v1 duels: Best Score, Shortest Kill, Fewest Hits Taken & Highest-Value Loot.",
+        "Clear Solo"
+    )
+    AIO.UI:SetBuildContext("Scores", "Multi", "Multi Kills", pSc.SubPages.Multi)
+    buildScorePane(
+        pSc.SubPages.Multi,
+        "multi",
+        "Multi-Kill High Scores (2+ Enemies)",
+        "Crowd pulls & chained K.O.s tracked separately with Crowd multiplier & Multi-K.O. bonuses.",
+        "Clear Multi"
+    )
     pages.Scores = pSc
 
     -- TAB 5: 8-BIT STYLE & FX (Top Sub-Panes: Typography | Combat FX)
