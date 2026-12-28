@@ -521,6 +521,100 @@ local function buildConfigUI()
         if AIO.FX and AIO.FX.MenuPop then AIO.FX:MenuPop(clearConfirmFrame) end
     end
 
+    local multiDetailsFrame
+    local function showMultiPullDetails(entry)
+        if not entry then return end
+        if not multiDetailsFrame then
+            local mf = CreateFrame("Frame", "H8AMultiPullDetails", UIParent)
+            mf:SetSize(340, 220)
+            mf:SetPoint("CENTER")
+            mf:SetFrameStrata("FULLSCREEN_DIALOG")
+            mf:EnableMouse(true)
+            AIO.Theme:StylePanel(mf, { accentRim = true, alpha = 1.0 })
+            if UISpecialFrames then
+                tinsert(UISpecialFrames, "H8AMultiPullDetails")
+            end
+
+            local hdr = mf:CreateFontString(nil, "OVERLAY")
+            hdr:SetPoint("TOPLEFT", mf, "TOPLEFT", 16, -14)
+            hdr:SetPoint("TOPRIGHT", mf, "TOPRIGHT", -40, -14)
+            hdr:SetJustifyH("LEFT")
+            hdr:SetWordWrap(false)
+            styleUIFont(hdr, 14, "OUTLINE", "accent")
+            mf.Header = hdr
+
+            local closeB = makeUIButton(mf, "X", 22, 22, function() mf:Hide() end)
+            closeB:SetPoint("TOPRIGHT", mf, "TOPRIGHT", -10, -10)
+
+            local sub = mf:CreateFontString(nil, "OVERLAY")
+            sub:SetPoint("TOPLEFT", mf, "TOPLEFT", 16, -36)
+            sub:SetPoint("TOPRIGHT", mf, "TOPRIGHT", -16, -36)
+            sub:SetJustifyH("LEFT")
+            styleUIFont(sub, 10, "OUTLINE", "textMuted")
+            mf.Sub = sub
+
+            local div = mf:CreateTexture(nil, "ARTWORK")
+            div._aioKeep = true
+            div:SetPoint("TOPLEFT", mf, "TOPLEFT", 14, -54)
+            div:SetPoint("TOPRIGHT", mf, "TOPRIGHT", -14, -54)
+            div:SetHeight(2)
+            local p = AIO.Theme:Get()
+            div:SetColorTexture(p.accent[1], p.accent[2], p.accent[3], 0.45)
+
+            local body = mf:CreateFontString(nil, "OVERLAY")
+            body:SetPoint("TOPLEFT", mf, "TOPLEFT", 18, -64)
+            body:SetPoint("TOPRIGHT", mf, "TOPRIGHT", -18, -64)
+            body:SetJustifyH("LEFT")
+            body:SetSpacing(4)
+            styleUIFont(body, 11, "OUTLINE", "text")
+            mf.Body = body
+
+            local okB = makeUIButton(mf, "Close", 100, 24, function() mf:Hide() end)
+            okB:SetPoint("BOTTOM", mf, "BOTTOM", 0, 12)
+
+            multiDetailsFrame = mf
+        end
+
+        multiDetailsFrame.Header:SetText(entry.name .. " (Multi-Kill)")
+        multiDetailsFrame.Sub:SetText(string.format(
+            "Best Score: |cFFFFD63D%s (%s)|r   |   Peak Pull: x%d enemies",
+            fmtScore(entry.bestScore or 0), entry.bestRank or "C", entry.maxFoes or 2
+        ))
+
+        local mobs = entry.bestPullMobs or entry.lastPullMobs
+        local lines = {}
+        if type(mobs) == "table" and #mobs > 0 then
+            local counts, order = {}, {}
+            for i = 1, #mobs do
+                local mn = tostring(mobs[i])
+                if not counts[mn] then
+                    counts[mn] = 1
+                    order[#order + 1] = mn
+                else
+                    counts[mn] = counts[mn] + 1
+                end
+            end
+            lines[#lines + 1] = "|cFFFFD63DMobs in this pull (" .. tostring(#mobs) .. " total):|r"
+            for i = 1, #order do
+                local mn = order[i]
+                local cnt = counts[mn]
+                if cnt > 1 then
+                    lines[#lines + 1] = string.format("  - |cFFFFAE3D%dx|r %s", cnt, mn)
+                else
+                    lines[#lines + 1] = "  - " .. mn
+                end
+            end
+        else
+            lines[#lines + 1] = "|cFFB5A894No mob list recorded for this entry yet.|r"
+            lines[#lines + 1] = "Complete another multi-pull with this enemy to record every mob in the fight."
+        end
+        multiDetailsFrame.Body:SetText(table.concat(lines, "\n"))
+        local h = math.max(175, math.min(360, 116 + #lines * 18))
+        multiDetailsFrame:SetHeight(h)
+        multiDetailsFrame:Show()
+        if AIO.FX and AIO.FX.MenuPop then AIO.FX:MenuPop(multiDetailsFrame) end
+    end
+
     local function buildScorePane(sf, mode, hdrTitle, hdrSub, clearLabel)
         local cSc = sf.Content
         local sy = addSectionHeader(cSc, -4, hdrTitle, hdrSub)
@@ -631,6 +725,8 @@ local function buildConfigUI()
                             minHitsTaken = e.minHitsTaken,
                             maxHitsTaken = e.maxHitsTaken,
                             maxFoes = e.maxFoes,
+                            bestPullMobs = e.bestPullMobs,
+                            lastPullMobs = e.lastPullMobs,
                             bestLootValue = e.bestLootValue or 0,
                             bestLootName = e.bestLootName,
                             bestLootLink = e.bestLootLink,
@@ -660,7 +756,7 @@ local function buildConfigUI()
                 local e = list[i]
                 local row = scoreRows[i]
                 if not row then
-                    row = CreateFrame("Frame", nil, cSc)
+                    row = CreateFrame(mode == "multi" and "Button" or "Frame", nil, cSc)
                     row:SetHeight(22)
                     row:SetPoint("TOPLEFT", cSc, "TOPLEFT", 4, sy - (i - 1) * 24)
                     row:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -8, sy - (i - 1) * 24)
@@ -669,6 +765,15 @@ local function buildConfigUI()
                     rbg._aioKeep = true
                     rbg:SetAllPoints(row)
                     rbg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0.08)
+                    if mode == "multi" then
+                        local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                        hl._aioKeep = true
+                        hl:SetAllPoints(row)
+                        hl:SetColorTexture(1.0, 0.86, 0.22, 0.14)
+                        row:SetScript("OnClick", function(selfRow)
+                            if selfRow._entry then showMultiPullDetails(selfRow._entry) end
+                        end)
+                    end
                     row.Num   = mkCol(row,   4,  24, "", "LEFT",   "accent")
                     row.Name  = mkCol(row,  30, 140, "", "LEFT",   "text")
                     row.Score = mkCol(row, 172,  66, "", "RIGHT",  "accent")
@@ -695,6 +800,9 @@ local function buildConfigUI()
                         end
                         if d.minHitsTaken ~= nil then
                             GameTooltip:AddLine(string.format("Hits Taken: %d best / %d worst", d.minHitsTaken, d.maxHitsTaken or d.minHitsTaken), 0.78, 0.84, 0.94)
+                        end
+                        if mode == "multi" then
+                            GameTooltip:AddLine("Click to list all mobs in this pull.", 0.65, 0.92, 0.65)
                         end
                         GameTooltip:Show()
                     end)

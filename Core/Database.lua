@@ -162,13 +162,20 @@ function AIO:GetScoreboard(mode)
     return Humble8BitArcadeDB.scoreboard
 end
 
-function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken, isMulti, foeCount)
+function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken, isMulti, foeCount, pullMobs)
     if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false end
     score = math.floor(tonumber(score) or 0)
     if score <= 0 then return false end
     local hits = (type(hitsTaken) == "number") and math.max(0, math.floor(hitsTaken)) or nil
     local cleanDur = (type(durationSec) == "number" and durationSec >= 0) and math.max(0.1, durationSec) or nil
     local foes = (isMulti and math.max(2, math.floor(tonumber(foeCount) or 2))) or 1
+    local mobsCopy = nil
+    if isMulti and type(pullMobs) == "table" and #pullMobs > 0 then
+        mobsCopy = {}
+        for i = 1, #pullMobs do
+            mobsCopy[i] = tostring(pullMobs[i])
+        end
+    end
 
     local sb = self:GetScoreboard(isMulti and "multi" or "single")
     local entry = sb[enemyName]
@@ -183,6 +190,8 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
             minHitsTaken = (isKill and hits) or nil,
             maxHitsTaken = hits,
             maxFoes = isMulti and foes or nil,
+            bestPullMobs = mobsCopy,
+            lastPullMobs = mobsCopy,
             lastScore = score,
             lastDate = date and date("%m/%d") or "",
         }
@@ -192,8 +201,12 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
         if score > (entry.bestScore or 0) then
             entry.bestScore = score
             entry.bestRank = peakRank or entry.bestRank or "C"
+            if mobsCopy then entry.bestPullMobs = mobsCopy end
             isNewRecord = true
+        elseif mobsCopy and not entry.bestPullMobs then
+            entry.bestPullMobs = mobsCopy
         end
+        if mobsCopy then entry.lastPullMobs = mobsCopy end
         if isMulti and foes > (entry.maxFoes or 0) then
             entry.maxFoes = foes
         end

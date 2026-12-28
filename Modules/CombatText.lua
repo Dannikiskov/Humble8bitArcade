@@ -67,12 +67,15 @@ local function countActiveEnemies()
     return math.max(1, n)
 end
 
-local function countTotalCombatEnemies()
-    local n = 0
-    for _ in pairs(activeFights) do
-        n = n + 1
+local function getCombatPullMobNames()
+    local names = {}
+    for _, f in pairs(activeFights) do
+        if f and f.name and f.name ~= "" then
+            names[#names + 1] = f.name
+        end
     end
-    return math.max(1, n)
+    table.sort(names)
+    return names
 end
 
 local HEAT_WINDOW = 4.0 -- Rolling window for live events/sec calculation
@@ -433,7 +436,8 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     fight.recorded = true
 
     local now = GetTime()
-    local totalFoes = math.max(countTotalCombatEnemies(), combatKills + (isKill and 1 or 0))
+    local pullMobs = getCombatPullMobNames()
+    local totalFoes = math.max(#pullMobs, combatKills + (isKill and 1 or 0))
     local isMulti = (totalFoes >= 2)
     local sb = AIO:GetScoreboard(isMulti and "multi" or "single")
     local prevBest = (sb[name] and sb[name].bestScore) or 0
@@ -467,7 +471,7 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     if multiBonus > 0 then mParts[#mParts + 1] = "+" .. multiBonus end
     local modLine = table.concat(mParts, "  ")
 
-    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, isMulti, totalFoes)
+    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, isMulti, totalFoes, isMulti and pullMobs or nil)
     if isKill then
         AIO.LastKilledEnemyName = name
         AIO.LastKilledWasMulti = isMulti
