@@ -1050,6 +1050,14 @@ local TARGET_DEBUFF_COLORS = {
 }
 
 function UF:UpdateTargetAuras(frame)
+    -- On Forever 16001 (Secret Auras), Blizzard's native TargetFrame:GetAuraContainer() renders
+    -- target debuffs & buffs untainted in combat. Dock it above our Target frame and hide our Lua strip!
+    local bh = AIO:GetModule("BlizzardHider")
+    if bh and bh.HasNativeTargetAuras and bh:HasNativeTargetAuras() then
+        if frame.TargetAuras then frame.TargetAuras:Hide() end
+        bh:SyncTargetAuras()
+        return
+    end
     if not frame.TargetAuras or (AIO.db.unitFrames.target and AIO.db.unitFrames.target.showAuras == false) then
         if frame.TargetAuras then frame.TargetAuras:Hide() end
         return
@@ -1165,7 +1173,6 @@ function UF:UpdateTargetAuras(frame)
         if not C_UnitAuras then return end
         local fetched = false
 
-        -- 1. Preferred WoW 12.0 / Forever 16001 secret-safe instance ID path
         if C_UnitAuras.GetUnitAuraInstanceIDs and C_UnitAuras.GetAuraDataByAuraInstanceID then
             local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, "target", filter, maxSlots)
             if ok and type(ids) == "table" then
@@ -1183,7 +1190,6 @@ function UF:UpdateTargetAuras(frame)
             end
         end
 
-        -- 2. Batch table fallback (do NOT reject tables via AIO.IsSecret / issecrettable!)
         if not fetched and C_UnitAuras.GetUnitAuras then
             local ok, auras = pcall(C_UnitAuras.GetUnitAuras, "target", filter, maxSlots)
             if ok and type(auras) == "table" then
@@ -1197,7 +1203,6 @@ function UF:UpdateTargetAuras(frame)
             end
         end
 
-        -- 3. Index fallback
         if not fetched and C_UnitAuras.GetAuraDataByIndex then
             for i = 1, maxSlots do
                 if shown >= #icons then break end

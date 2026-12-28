@@ -244,8 +244,10 @@ end
 AIO.Hider = CreateFrame("Frame", "Humble8BitHider", UIParent)
 AIO.Hider:Hide()
 
+AIO.PreservedBlizzardChildren = setmetatable({}, { __mode = "k" })
+
 local function disableMouseRecursive(frame, depth)
-    if not frame or depth > 3 then return end
+    if not frame or depth > 3 or AIO.PreservedBlizzardChildren[frame] then return end
     if frame.EnableMouse and not (frame.IsProtected and frame:IsProtected()) then
         pcall(frame.EnableMouse, frame, false)
     end
@@ -562,6 +564,20 @@ SlashCmdList["HUMBLE8BITARCADE"] = function(msg)
     elseif cmd == "scores" or cmd == "score" or cmd == "board" or cmd == "highscores" then
         local cfg = AIO:GetModule("ConfigUI")
         if cfg and cfg.OpenTab then cfg:OpenTab("Scores") elseif cfg and cfg.Open then cfg:Open() end
+    elseif cmd == "auradebug" then
+        local cs = _G.C_Secrets
+        local sec = cs and cs.ShouldAurasBeSecret and select(2, pcall(cs.ShouldAurasBeSecret))
+        local tf = _G.TargetFrame
+        local ac = tf and tf.GetAuraContainer and tf:GetAuraContainer()
+        if ac then
+            local pt, rel, relPt, ox, oy = ac:GetPoint(1)
+            AIO:Print(string.format("AuraContainer: shown=%s vis=%s alpha=%.2f effAlpha=%.2f size=%.0fx%.0f pt=%s->%s.%s(%.0f,%.0f) secrets=%s",
+                tostring(ac:IsShown()), tostring(ac:IsVisible()), ac:GetAlpha() or -1, ac:GetEffectiveAlpha() or -1,
+                ac:GetWidth() or 0, ac:GetHeight() or 0, tostring(pt), rel and (rel:GetName() or "anon") or "nil",
+                tostring(relPt), ox or 0, oy or 0, tostring(sec)))
+        else
+            AIO:Print("AuraContainer: nil | secrets=" .. tostring(sec))
+        end
     elseif cmd == "castdebug" then
         for _, n in ipairs({ "PlayerCastingBarFrame", "CastingBarFrame", "TargetFrameSpellBar" }) do
             local f = _G[n]

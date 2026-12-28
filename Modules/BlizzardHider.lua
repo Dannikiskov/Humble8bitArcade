@@ -7,6 +7,74 @@ local castbarMoverReg = {}
 local castbarPosGuarded = {}
 local castbarMoverLock = {}
 local castbarPosQueued = {}
+local auraContainerHooked = false
+local auraAnchorLock = false
+
+local function getTargetAuraContainer()
+    local tf = _G.TargetFrame
+    if tf and tf.GetAuraContainer then
+        local ok, ac = pcall(tf.GetAuraContainer, tf)
+        if ok and ac then return ac end
+    end
+    return nil
+end
+
+function BH:HasNativeTargetAuras()
+    if not (AIO.db and AIO.db.unitFrames and AIO.db.unitFrames.enabled ~= false and AIO.db.unitFrames.hideBlizzard ~= false) then
+        return false
+    end
+    return getTargetAuraContainer() ~= nil
+end
+
+function BH:SyncTargetAuras()
+    local ac = getTargetAuraContainer()
+    if not ac then return end
+    if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
+
+    local uf = AIO:GetModule("UnitFrames")
+    local targetFrame = uf and uf.Frames and uf.Frames.target
+    local want = self:HasNativeTargetAuras()
+        and AIO.db.unitFrames.target
+        and AIO.db.unitFrames.target.showAuras ~= false
+        and targetFrame ~= nil
+
+    if want then
+        if AIO.PreservedBlizzardChildren then
+            AIO.PreservedBlizzardChildren[ac] = true
+        end
+        if ac.SetIgnoreParentAlpha then pcall(ac.SetIgnoreParentAlpha, ac, true) end
+        if ac.SetIgnoreParentScale then pcall(ac.SetIgnoreParentScale, ac, true) end
+        if ac.SetAlpha then pcall(ac.SetAlpha, ac, 1) end
+        if ac.SetScale then pcall(ac.SetScale, ac, (targetFrame:GetScale() or 1)) end
+        if ac.SetFrameStrata then pcall(ac.SetFrameStrata, ac, "MEDIUM") end
+        auraAnchorLock = true
+        pcall(ac.ClearAllPoints, ac)
+        pcall(ac.SetPoint, ac, "BOTTOMLEFT", targetFrame, "TOPLEFT", 2, 8)
+        auraAnchorLock = false
+    else
+        if ac.SetIgnoreParentAlpha then pcall(ac.SetIgnoreParentAlpha, ac, false) end
+        if ac.SetIgnoreParentScale then pcall(ac.SetIgnoreParentScale, ac, false) end
+        if not InCombatLockdown() and _G.TargetFrame and _G.TargetFrame.AnchorAuraContainer then
+            auraAnchorLock = true
+            pcall(_G.TargetFrame.AnchorAuraContainer, _G.TargetFrame)
+            auraAnchorLock = false
+        end
+    end
+end
+
+local function hookTargetAuraContainer()
+    if auraContainerHooked then return end
+    local tf = _G.TargetFrame
+    if not (tf and tf.GetAuraContainer) then return end
+    auraContainerHooked = true
+    local function onAnchor()
+        if auraAnchorLock then return end
+        BH:SyncTargetAuras()
+    end
+    if tf.AnchorAuraContainer then hooksecurefunc(tf, "AnchorAuraContainer", onAnchor) end
+    if tf.UpdateAuraContainerAnchors then hooksecurefunc(tf, "UpdateAuraContainerAnchors", onAnchor) end
+    if tf.UpdateAuras then hooksecurefunc(tf, "UpdateAuras", onAnchor) end
+end
 
 local function preserveCastbar(cb, reparentToUI)
     if not cb then return end
@@ -92,6 +160,12 @@ function BH:Init()
     if not (AIO.db and AIO.db.unitFrames and AIO.db.unitFrames.enabled and AIO.db.unitFrames.hideBlizzard) then
         return
     end
+    -- Preserve TargetFrame's native secret-safe AuraContainer before SoftHide disables mouse on children!
+    local targetAC = getTargetAuraContainer()
+    if targetAC and AIO.PreservedBlizzardChildren then
+        AIO.PreservedBlizzardChildren[targetAC] = true
+    end
+
     AIO:SoftHideGlobals({
         "PlayerFrame",
         "TargetFrame",
@@ -105,11 +179,25 @@ function BH:Init()
     if _G.TargetFrameSpellBar then AIO:SoftHideFrame(_G.TargetFrameSpellBar) end
     if TargetFrame and TargetFrame.spellbar then AIO:SoftHideFrame(TargetFrame.spellbar) end
 
+    hookTargetAuraContainer()
     preserveAllCastbars()
-    C_Timer.After(0.5, preserveAllCastbars)
+    C_Timer.After(0.5, function()
+        preserveAllCastbars()
+        BH:SyncTargetAuras()
+    end)
     if EventRegistry and EventRegistry.RegisterCallback then
+        pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Enter", function()
+            local ac = getTargetAuraContainer()
+            if ac then
+                if ac.SetIgnoreParentAlpha then pcall(ac.SetIgnoreParentAlpha, ac, false) end
+                if ac.SetIgnoreParentScale then pcall(ac.SetIgnoreParentScale, ac, false) end
+            end
+        end)
         pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Exit", function()
-            C_Timer.After(0.1, preserveAllCastbars)
+            C_Timer.After(0.1, function()
+                preserveAllCastbars()
+                BH:SyncTargetAuras()
+            end)
         end)
     end
 end
@@ -125,4 +213,5 @@ function BH:Refresh()
             end
         end)
     end
+    self:SyncTargetAuras()
 end
