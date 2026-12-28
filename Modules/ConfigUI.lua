@@ -1076,34 +1076,6 @@ local function buildConfigUI()
     y = addToggle(c2, y, "Blinking Active-Target Border", "2-color classic RPG selection blink around your Target frame.",
         function() return AIO.db.fx.targetBlink ~= false end,
         function(v) AIO.db.fx.targetBlink = v end)
-
-    y = y - 8
-    y = addSectionHeader(c2, y, "8-Bit Icon Pixel Filter", "True point-sampled 8-bit pixel mosaic for icons (8x8 recommended for best combat FPS).")
-    y = addToggle(c2, y, "Action Bar Spell Icons", "Pixelates spell icons on your action bars while keeping cooldowns, keybinds, range tints & proc glows native.",
-        function() return AIO.db.actionBarFilter.enabled == true end,
-        function(v) AIO.db.actionBarFilter.enabled = v end)
-    y = addToggle(c2, y, "Blizzard Cooldown Manager Icons", "Pixelates icons in Blizzard's native Essential, Utility & Tracked Buff Cooldown Viewers.",
-        function() return AIO.db.actionBarFilter.cooldownManager == true end,
-        function(v) AIO.db.actionBarFilter.cooldownManager = v end)
-    y = addToggle(c2, y, "Blizzard Player Buffs & Debuffs", "Pixelates your native top-right Buff & Debuff icons while keeping timers, stacks & tooltips native.",
-        function() return AIO.db.actionBarFilter.buffs == true end,
-        function(v) AIO.db.actionBarFilter.buffs = v end)
-    y = addDropdown(c2, y, "Icon Pixel Resolution", {
-        { key = 6,  label = "6x6 (Ultra-Fast / Chunky NES)" },
-        { key = 8,  label = "8x8 (Recommended / Fast 8-Bit)" },
-        { key = 10, label = "10x10 (Balanced 8-Bit)" },
-        { key = 12, label = "12x12 (Detailed / Heavier)" },
-    }, function() return AIO.db.actionBarFilter.pixelRes or 8 end,
-       function(v) AIO.db.actionBarFilter.pixelRes = v end)
-    y = addDropdown(c2, y, "Icon Pixel Filter", {
-        { key = "TruePixel", label = "True Pixel" },
-        { key = "GameBoy",   label = "Game Boy" },
-        { key = "RetroWash", label = "Sepia 8-Bit" },
-        { key = "CRTColor",  label = "Pixel CRT" },
-    }, function()
-        local f = AIO.db.actionBarFilter.filter or "TruePixel"
-        return (f == "PixelGrid" or f == "BorderOnly") and "TruePixel" or f
-    end, function(v) AIO.db.actionBarFilter.filter = v end)
     finalizePage(p2, y)
     pages.StyleFX = p2
 

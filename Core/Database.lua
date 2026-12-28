@@ -84,13 +84,6 @@ AIO.Defaults = {
         globalScale = 1.0,
         selectedScale = 1.15,
     },
-    actionBarFilter = {
-        enabled = true,         -- Action Bars toggle
-        cooldownManager = true, -- Native Blizzard Cooldown Manager toggle
-        buffs = true,           -- Native Blizzard Player Buffs & Debuffs toggle
-        pixelRes = 8,           -- 6, 8, 10, or 12 true pixel mosaic resolution (8x8 = 64 tiles, super fast!)
-        filter = "TruePixel",   -- "TruePixel", "GameBoy", "RetroWash", "CRTColor"
-    },
     movers = {},
 }
 

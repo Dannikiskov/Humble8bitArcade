@@ -29,10 +29,9 @@ Scoring\Mage.lua
 Scoring\Warlock.lua
 Scoring\Druid.lua
 
-# Unit Frames, Standard-Preserving 8-Bit Nameplates, Action Bar Icon Filter & Arcade Combat Minigame
+# Unit Frames, Standard-Preserving 8-Bit Nameplates & Arcade Combat Minigame
 Modules\UnitFrames.lua
 Modules\Nameplates.lua
-Modules\ActionBarFilter.lua
 Modules\CombatText.lua
 
 # Control Center & High Scoreboard
