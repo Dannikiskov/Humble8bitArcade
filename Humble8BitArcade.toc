@@ -37,6 +37,7 @@ Modules\Portrait.lua
 Modules\UnitFrames.lua
 Modules\TargetCastbar.lua
 Modules\Nameplates.lua
+Modules\CombatBanners.lua
 Modules\CombatText.lua
 Modules\MobIndex.lua
 

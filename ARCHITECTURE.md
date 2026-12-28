@@ -21,7 +21,8 @@ Target client: **World of Warcraft: Forever (`Interface: 16001`, Lua 5.1)**.
    - `Modules/Portrait.lua` — 8-bit class/monster sprites, 3D models, true 2D point-sampled hardware pixel mosaic (`8x8`–`32x32`), gold medallions, elite/rare dragons, and level badges.
    - `Modules/UnitFrames.lua` — Player, Target, Target-of-Target & Focus unit frames, power bar, 10-heart row, combo points, target auras, and native right-click `UnitPopup_OpenMenu`.
    - `Modules/TargetCastbar.lua` — Integrated 8-bit Target Castbar with `* INTERRUPTED! *` flash.
-   - `Modules/Nameplates.lua` — Standard-preserving 8-bit nameplate skinning (Atlas-safe live toggle, elite/rare dragons, damage trail, hit/death FX).
+   - `Modules/Nameplates.lua` — Standard-preserving 8-bit nameplate skinning (Atlas-safe live toggle, weak external metadata table, elite/rare dragons, damage trail, hit/death FX).
+   - `Modules/CombatBanners.lua` — World combat text CVars & motion presets, combat banners, personal event feed, XP/level-up & low-resource alerts.
    - `Modules/CombatText.lua` — Borderless 8-bit floating damage lanes, live decaying Combo Rank, pace-normalized scoring, live modifier pops, and `* STAGE CLEAR *` recap.
    - `Modules/MobIndex.lua` — Color-matched `H8A HS` enemy unit tooltips and highest-value loot tracking.
    - `Modules/ConfigWidgets.lua` — Reusable options UI widgets (toggles, sliders, dropdowns, auto search indexing) in normal WoW font.

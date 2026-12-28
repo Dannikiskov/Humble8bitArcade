@@ -4,9 +4,12 @@ local MI = AIO:RegisterModule("MobIndex")
 -- Persistent Mob Index integrations:
 --   1. Color-matched Mob High Score appended to enemy Unit Tooltips ("H8A HS  <score> (<rank>)")
 --   2. Highest-value loot drop scanner on LOOT_READY / LOOT_OPENED
+-- Uses weak external table (zero custom fields written onto Blizzard's GameTooltip!).
+
+local tooltipMarked = setmetatable({}, { __mode = "k" })
 
 local function appendMobHighScoreToTooltip(tooltip)
-    if not tooltip or tooltip ~= GameTooltip or tooltip._h8aScoreAdded then return end
+    if not tooltip or tooltip ~= GameTooltip or tooltipMarked[tooltip] then return end
     local unit
     if tooltip.GetUnit then
         local okU, _, u = pcall(tooltip.GetUnit, tooltip)
@@ -26,7 +29,7 @@ local function appendMobHighScoreToTooltip(tooltip)
 
     local rank = entry.bestRank or "C"
     local rc = AIO:GetRankColor(rank)
-    tooltip._h8aScoreAdded = true
+    tooltipMarked[tooltip] = true
     pcall(tooltip.AddDoubleLine, tooltip,
         "H8A HS",
         string.format("%s (%s)", AIO:FormatScore(entry.bestScore), rank),
@@ -65,7 +68,7 @@ end
 function MI:Init()
     if GameTooltip and GameTooltip.HookScript then
         pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", function(tt)
-            tt._h8aScoreAdded = nil
+            tooltipMarked[tt] = nil
         end)
     end
     if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then

@@ -8,4 +8,5 @@ ignore:
   - .luacheckrc
   - .pkgmeta
   - README.md
+  - ARCHITECTURE.md
   - LICENSE

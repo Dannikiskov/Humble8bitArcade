@@ -1,8 +1,20 @@
 local _, AIO = ...
 local NP = AIO:RegisterModule("Nameplates")
 
-local skinnedUnits = {} -- [unitFrame] = true
-local activePlates = {} -- [unitToken] = plate
+-- Standard-preserving 8-Bit Nameplate skinning (Atlas-safe live toggle, zero custom fields on Blizzard CompactUnitFrames!)
+local skinnedUnits = setmetatable({}, { __mode = "k" }) -- [unitFrame] = true
+local plateState = setmetatable({}, { __mode = "k" })   -- [unitFrame] = { decor, castDecor, origHPBarAtlas, ... }
+local activePlates = {}                                 -- [unitToken] = plate
+
+local function getPlateState(uf)
+    if not uf then return nil end
+    local st = plateState[uf]
+    if not st then
+        st = {}
+        plateState[uf] = st
+    end
+    return st
+end
 
 local function getInterpSmooth()
     return Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut or nil
@@ -10,7 +22,7 @@ end
 
 local function getHealthBar(uf)
     if not uf then return nil end
-    return uf.healthBar or uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar or uf.HealthBar
+    return uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar) or uf.HealthBar
 end
 
 local function getCastBar(uf)
@@ -30,18 +42,20 @@ local function isPlayerPersonalPlate(unit)
 end
 
 local function ensureHealthDecor(uf, hp)
-    if not hp or uf._h8aDecor then return uf._h8aDecor end
+    if not hp then return nil end
+    local st = getPlateState(uf)
+    if st.decor then return st.decor end
 
     -- Record Blizzard's original bar Atlas & Texture so toggling OFF restores 100% vanilla look!
     local origTex = hp.GetStatusBarTexture and hp:GetStatusBarTexture()
     if origTex then
         local okA, atlas = pcall(origTex.GetAtlas, origTex)
         if okA and atlas and not AIO.IsSecret(atlas) and atlas ~= "" then
-            uf._h8aOrigHPBarAtlas = atlas
+            st.origHPBarAtlas = atlas
         end
         local okT, texPath = pcall(origTex.GetTexture, origTex)
         if okT and texPath and not AIO.IsSecret(texPath) then
-            uf._h8aOrigHPBarTex = texPath
+            st.origHPBarTex = texPath
         end
     end
 
@@ -64,7 +78,7 @@ local function ensureHealthDecor(uf, hp)
     trail:SetValue(1)
     trail:EnableMouse(false)
 
-    -- Dark recessed pixel trough BEHIND trail & Blizzard's healthBar (never on `border` above hp!)
+    -- Dark recessed pixel trough BEHIND trail & Blizzard's healthBar
     local trough = trail:CreateTexture(nil, "BACKGROUND", nil, -8)
     trough._aioKeep = true
     trough:SetAllPoints(hp)
@@ -109,7 +123,7 @@ local function ensureHealthDecor(uf, hp)
         rightArrow = rightArrow,
         eliteBadge = eliteBadge,
     }
-    uf._h8aDecor = decor
+    st.decor = decor
 
     if AIO.FX and AIO.FX.RegisterTargetBlink then
         AIO.FX:RegisterTargetBlink(border, function(f)
@@ -120,17 +134,19 @@ local function ensureHealthDecor(uf, hp)
 end
 
 local function ensureCastDecor(uf, cb)
-    if not cb or uf._h8aCastDecor then return uf._h8aCastDecor end
+    if not cb then return nil end
+    local st = getPlateState(uf)
+    if st.castDecor then return st.castDecor end
 
     local origTex = cb.GetStatusBarTexture and cb:GetStatusBarTexture()
     if origTex then
         local okA, atlas = pcall(origTex.GetAtlas, origTex)
         if okA and atlas and not AIO.IsSecret(atlas) and atlas ~= "" then
-            uf._h8aOrigCastAtlas = atlas
+            st.origCastAtlas = atlas
         end
         local okT, texPath = pcall(origTex.GetTexture, origTex)
         if okT and texPath and not AIO.IsSecret(texPath) then
-            uf._h8aOrigCastTex = texPath
+            st.origCastTex = texPath
         end
     end
 
@@ -143,12 +159,13 @@ local function ensureCastDecor(uf, cb)
     border._aioCustomBorder = true
 
     local decor = { border = border }
-    uf._h8aCastDecor = decor
+    st.castDecor = decor
     return decor
 end
 
 local function updateTrail(uf, unit)
-    local decor = uf and uf._h8aDecor
+    local st = plateState[uf]
+    local decor = st and st.decor
     if not decor or not decor.trail then return end
     local db = AIO.db and AIO.db.nameplates
     if not db or not db.enabled or db.damageTrail == false or not unit then
@@ -163,7 +180,8 @@ local function updateTrail(uf, unit)
 end
 
 local function updateTargetHighlight(uf, unit)
-    local decor = uf and uf._h8aDecor
+    local st = plateState[uf]
+    local decor = st and st.decor
     if not decor then return end
     local db = AIO.db and AIO.db.nameplates
     if not db or not db.enabled then
@@ -223,7 +241,6 @@ local function updateTargetHighlight(uf, unit)
             decor.rightArrow:Hide()
         end
     else
-        -- Classic 8-bit dark forged-iron border on non-targets (gold/silver tint on Elites/Rares!)
         if isElite then
             AIO.Theme:SetBorderColor(decor.border, 0.86, 0.68, 0.24, 0.95, true)
         elseif isRare then
@@ -248,15 +265,16 @@ function NP:StylePlate(plate, unit)
     local hp = getHealthBar(uf)
     local cb = getCastBar(uf)
     local nameFS = getNameText(uf)
+    local st = plateState[uf]
 
     if not enabled then
         -- Cleanly restore 100% standard Blizzard nameplate visuals (Atlas-safe)!
-        if hp then
+        if hp and st then
             local barTex = hp.GetStatusBarTexture and hp:GetStatusBarTexture()
-            if uf._h8aOrigHPBarAtlas and barTex and barTex.SetAtlas then
-                pcall(barTex.SetAtlas, barTex, uf._h8aOrigHPBarAtlas, false)
-            elseif uf._h8aOrigHPBarTex then
-                pcall(hp.SetStatusBarTexture, hp, uf._h8aOrigHPBarTex)
+            if st.origHPBarAtlas and barTex and barTex.SetAtlas then
+                pcall(barTex.SetAtlas, barTex, st.origHPBarAtlas, false)
+            elseif st.origHPBarTex then
+                pcall(hp.SetStatusBarTexture, hp, st.origHPBarTex)
             end
             if hp.border then pcall(hp.border.SetAlpha, hp.border, 1) end
             if uf.HealthBarsContainer and uf.HealthBarsContainer.border then
@@ -266,38 +284,39 @@ function NP:StylePlate(plate, unit)
                 pcall(CompactUnitFrame_UpdateHealthColor, uf)
             end
         end
-        if uf._h8aDecor then
-            uf._h8aDecor.border:Hide()
-            uf._h8aDecor.trail:Hide()
-            if uf._h8aDecor.trough then uf._h8aDecor.trough:Hide() end
-            uf._h8aDecor.leftArrow:Hide()
-            if uf._h8aDecor.leftArrow.Anim then uf._h8aDecor.leftArrow.Anim:Stop() end
-            uf._h8aDecor.rightArrow:Hide()
-            if uf._h8aDecor.eliteBadge then uf._h8aDecor.eliteBadge:Hide() end
+        if st and st.decor then
+            st.decor.border:Hide()
+            st.decor.trail:Hide()
+            if st.decor.trough then st.decor.trough:Hide() end
+            st.decor.leftArrow:Hide()
+            if st.decor.leftArrow.Anim then st.decor.leftArrow.Anim:Stop() end
+            st.decor.rightArrow:Hide()
+            if st.decor.eliteBadge then st.decor.eliteBadge:Hide() end
         end
         if uf.ClassificationFrame then pcall(uf.ClassificationFrame.SetAlpha, uf.ClassificationFrame, 1) end
-        if cb then
+        if cb and st then
             local cTex = cb.GetStatusBarTexture and cb:GetStatusBarTexture()
-            if uf._h8aOrigCastAtlas and cTex and cTex.SetAtlas then
-                pcall(cTex.SetAtlas, cTex, uf._h8aOrigCastAtlas, false)
-            elseif uf._h8aOrigCastTex then
-                pcall(cb.SetStatusBarTexture, cb, uf._h8aOrigCastTex)
+            if st.origCastAtlas and cTex and cTex.SetAtlas then
+                pcall(cTex.SetAtlas, cTex, st.origCastAtlas, false)
+            elseif st.origCastTex then
+                pcall(cb.SetStatusBarTexture, cb, st.origCastTex)
             end
-            if uf._h8aCastDecor then uf._h8aCastDecor.border:Hide() end
+            if st.castDecor then st.castDecor.border:Hide() end
             local cbTxt = cb.Text or cb.text
-            if cbTxt and uf._h8aOrigCastFont then
-                pcall(cbTxt.SetFont, cbTxt, uf._h8aOrigCastFont[1], uf._h8aOrigCastFont[2], uf._h8aOrigCastFont[3])
+            if cbTxt and st.origCastFont then
+                pcall(cbTxt.SetFont, cbTxt, st.origCastFont[1], st.origCastFont[2], st.origCastFont[3])
             end
         end
-        if nameFS and uf._h8aOrigNameFont then
-            pcall(nameFS.SetFont, nameFS, uf._h8aOrigNameFont[1], uf._h8aOrigNameFont[2], uf._h8aOrigNameFont[3])
+        if nameFS and st and st.origNameFont then
+            pcall(nameFS.SetFont, nameFS, st.origNameFont[1], st.origNameFont[2], st.origNameFont[3])
         end
         return
     end
 
     skinnedUnits[uf] = true
+    st = getPlateState(uf)
 
-    -- 1. Health Bar: apply 8-bit bar texture + 2px pixel border + damage trail (leaving Blizzard buffs, quest icons & threat 100% intact!)
+    -- 1. Health Bar: 8-bit bar texture + 2px pixel border + damage trail
     if hp then
         local decor = ensureHealthDecor(uf, hp)
         pcall(hp.SetStatusBarTexture, hp, AIO.Theme:GetBarTexture())
@@ -313,9 +332,9 @@ function NP:StylePlate(plate, unit)
 
     -- 2. Name Font: crisp 8-bit pixel font (supports tiny sizes down to 4pt!)
     if nameFS and nameFS.GetFont and nameFS.SetFont then
-        if not uf._h8aOrigNameFont then
+        if not st.origNameFont then
             local ok, p, sz, fl = pcall(nameFS.GetFont, nameFS)
-            if ok and p and sz then uf._h8aOrigNameFont = { p, sz, fl or "" } end
+            if ok and p and sz then st.origNameFont = { p, sz, fl or "" } end
         end
         local wantSz = math.max(4, tonumber(db.fontSize) or 11)
         local fontPath = AIO.Theme.Font or AIO.Theme.FontPaths.PixelRPG
@@ -323,7 +342,7 @@ function NP:StylePlate(plate, unit)
         pcall(nameFS.SetFont, nameFS, fontPath, wantSz, mono and "MONOCHROME, OUTLINE" or "OUTLINE")
     end
 
-    -- 3. Castbar: optional 8-bit pixel bar texture + 2px border + pixel font (preserving Blizzard's native shield, icon & timer!)
+    -- 3. Castbar: optional 8-bit pixel bar texture + 2px border + pixel font
     if cb then
         local cDecor = ensureCastDecor(uf, cb)
         if db.skinCastbar ~= false then
@@ -333,9 +352,9 @@ function NP:StylePlate(plate, unit)
             AIO.Theme:SetBorderColor(cDecor.border, p.border[1], p.border[2], p.border[3], 0.95, true)
             local cbTxt = cb.Text or cb.text
             if cbTxt and cbTxt.GetFont and cbTxt.SetFont then
-                if not uf._h8aOrigCastFont then
+                if not st.origCastFont then
                     local ok, fp, fsz, ffl = pcall(cbTxt.GetFont, cbTxt)
-                    if ok and fp and fsz then uf._h8aOrigCastFont = { fp, fsz, ffl or "" } end
+                    if ok and fp and fsz then st.origCastFont = { fp, fsz, ffl or "" } end
                 end
                 local cbSz = math.max(4, (tonumber(db.fontSize) or 11) - 1)
                 local fontPath = AIO.Theme.Font or AIO.Theme.FontPaths.PixelRPG
@@ -343,7 +362,12 @@ function NP:StylePlate(plate, unit)
                 pcall(cbTxt.SetFont, cbTxt, fontPath, cbSz, mono and "MONOCHROME, OUTLINE" or "OUTLINE")
             end
         else
-            if uf._h8aOrigCastTex then pcall(cb.SetStatusBarTexture, cb, uf._h8aOrigCastTex) end
+            local cTex = cb.GetStatusBarTexture and cb:GetStatusBarTexture()
+            if st.origCastAtlas and cTex and cTex.SetAtlas then
+                pcall(cTex.SetAtlas, cTex, st.origCastAtlas, false)
+            elseif st.origCastTex then
+                pcall(cb.SetStatusBarTexture, cb, st.origCastTex)
+            end
             cDecor.border:Hide()
         end
     end
@@ -403,10 +427,11 @@ function NP:Init()
         local plate = activePlates[unit]
         if plate and plate.UnitFrame then
             updateTrail(plate.UnitFrame, unit)
-            if AIO.Readable(UnitIsDeadOrGhost(unit)) == true and plate.UnitFrame._h8aDecor and AIO.FX and AIO.FX.NameplateDeathBurst then
+            local st = plateState[plate.UnitFrame]
+            if AIO.Readable(UnitIsDeadOrGhost(unit)) == true and st and st.decor and AIO.FX and AIO.FX.NameplateDeathBurst then
                 local cls = AIO.Readable(UnitClassification(unit))
                 local isMajor = (cls == "worldboss" or cls == "elite" or cls == "rareelite")
-                AIO.FX:NameplateDeathBurst(plate.UnitFrame._h8aDecor.border, isMajor)
+                AIO.FX:NameplateDeathBurst(st.decor.border, isMajor)
             end
         end
     end)
@@ -414,10 +439,11 @@ function NP:Init()
     AIO:RegisterEvent("UNIT_COMBAT", function(_, unit, action, flags)
         if not (AIO.db and AIO.db.nameplates and AIO.db.nameplates.enabled) then return end
         local plate = activePlates[unit]
-        if not plate or not plate.UnitFrame or not plate.UnitFrame._h8aDecor then return end
+        local st = plate and plate.UnitFrame and plateState[plate.UnitFrame]
+        if not st or not st.decor then return end
         if AIO.Readable(action) == "WOUND" and AIO.FX and AIO.FX.HitFlash then
             local isCrit = (AIO.Readable(flags) == "CRITICAL")
-            AIO.FX:HitFlash(plate.UnitFrame._h8aDecor.border, isCrit)
+            AIO.FX:HitFlash(st.decor.border, nil, isCrit)
         end
     end)
 
@@ -442,15 +468,13 @@ function NP:GetTargetPlateBorder()
     if not (AIO.db and AIO.db.nameplates and AIO.db.nameplates.enabled) then return nil end
     if C_NamePlate and C_NamePlate.GetNamePlateForUnit then
         local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
-        if ok and plate and plate.UnitFrame and plate.UnitFrame._h8aDecor then
-            return plate.UnitFrame._h8aDecor.border
-        end
+        local st = ok and plate and plate.UnitFrame and plateState[plate.UnitFrame]
+        if st and st.decor then return st.decor.border end
     end
     for unit, plate in pairs(activePlates) do
         local ok, eq = pcall(UnitIsUnit, unit, "target")
-        if ok and AIO.Readable(eq) == true and plate and plate.UnitFrame and plate.UnitFrame._h8aDecor then
-            return plate.UnitFrame._h8aDecor.border
-        end
+        local st = ok and AIO.Readable(eq) == true and plate and plate.UnitFrame and plateState[plate.UnitFrame]
+        if st and st.decor then return st.decor.border end
     end
     return nil
 end

@@ -321,7 +321,8 @@ end
 
 function AIO:RefreshAll()
     if AIO.Theme and AIO.Theme.Broadcast then
-        AIO.Theme:Broadcast()
+        -- Pass true so modules don't run Refresh() twice (once via ApplyTheme and again below)
+        AIO.Theme:Broadcast(true)
     end
     if AIO.Mover and AIO.Mover.ApplyAll then
         AIO.Mover:ApplyAll()

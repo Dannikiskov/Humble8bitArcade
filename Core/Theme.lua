@@ -959,7 +959,7 @@ function Theme:CreateSlider(parent, label, minV, maxV, step, getVal, setVal, fmt
     return holder
 end
 
-function Theme:Broadcast()
+function Theme:Broadcast(skipModuleApplyTheme)
     self:UpdatePixelScale()
     self:ApplyGlobalFonts()
     self:UpdateFullScreenCRT()
@@ -995,10 +995,12 @@ function Theme:Broadcast()
     end
 
     AIO:FireCallback("THEME_CHANGED", p)
-    for i = 1, #AIO.ModuleOrder do
-        local mod = AIO.Modules[AIO.ModuleOrder[i]]
-        if mod and mod.ApplyTheme then
-            pcall(mod.ApplyTheme, mod, p)
+    if not skipModuleApplyTheme then
+        for i = 1, #AIO.ModuleOrder do
+            local mod = AIO.Modules[AIO.ModuleOrder[i]]
+            if mod and mod.ApplyTheme then
+                pcall(mod.ApplyTheme, mod, p)
+            end
         end
     end
 end

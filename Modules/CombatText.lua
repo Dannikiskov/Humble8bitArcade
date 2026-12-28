@@ -1,51 +1,9 @@
 local _, AIO = ...
 local CT = AIO:RegisterModule("CombatText")
 
-CT.Presets = {
-    CrispPop = {
-        label = "Crisp Vertical Pop",
-        worldTextScale = 1.38,
-        rampDuration = 0.25,
-        gravity = 0.45,
-        floatMode = 1,
-        directionalScale = 0.0,
-    },
-    ArcadeFountain = {
-        label = "Arcade Fountain",
-        worldTextScale = 1.55,
-        rampDuration = 0.35,
-        gravity = 0.85,
-        floatMode = 3,
-        directionalScale = 1.2,
-    },
-    SubtleClean = {
-        label = "Subtle Clean",
-        worldTextScale = 1.12,
-        rampDuration = 0.22,
-        gravity = 0.35,
-        floatMode = 1,
-        directionalScale = 0.0,
-    },
-    Classic = {
-        label = "Blizzard Classic",
-        worldTextScale = 1.00,
-        rampDuration = 0.30,
-        gravity = 0.50,
-        floatMode = 1,
-        directionalScale = 1.0,
-    },
-}
-
-local bannerFrame
-local feedFrame
-local activeFloaters = {}
-local floaterPool = {}
-local lastXP = nil
-local lastLowHealthAlert = 0
-local lastLowManaAlert = 0
-
 -------------------------------------------------------------------------------
--- 8-BIT ARCADE DAMAGE RACE MINIGAME (Left = DMG ON ME | Right = DMG ON THEM)
+-- 8-BIT ARCADE FLOATING NUMBERS, COMBO RANK & SCORE ENGINE
+-- (World CVars, Banners & Event Feed live in Modules/CombatBanners.lua)
 -------------------------------------------------------------------------------
 local raceLeft, raceRight
 local raceDrops = {}
@@ -55,11 +13,27 @@ local lastKnownCP = 0
 local pendingAbility = nil -- { kind = "SINISTER"|"EVIS", cp = 1..5, expires = GetTime() + 0.65 }
 local scoringAPI = nil     -- Wired to AIO.Scoring modular per-class files in CT:Init()
 local isTestingRace = false
+local initialized = false
 
 local function getSpellNameSafe(spellID) return AIO:GetSpellNameSafe(spellID) end
 local function readCurrentComboPoints() return AIO:ReadComboPoints() end
 local function formatArcadeScore(n) return AIO:FormatScore(n) end
-local function setCVarSafe(name, value) AIO:SetCVarSafe(name, value) end
+
+function CT:ApplyCVars()
+    if AIO.CombatBanners then AIO.CombatBanners:ApplyCVars() end
+end
+
+function CT:ApplyPreset(key)
+    if AIO.CombatBanners then AIO.CombatBanners:ApplyPreset(key) end
+end
+
+function CT:ShowBanner(text, r, g, b, isLevelUp)
+    if AIO.CombatBanners then AIO.CombatBanners:ShowBanner(text, r, g, b, isLevelUp) end
+end
+
+function CT:PushFloater(text, r, g, b, size, isSecretPassThrough)
+    if AIO.CombatBanners then AIO.CombatBanners:PushFloater(text, r, g, b, size, isSecretPassThrough) end
+end
 
 local raceState = {
     inTotal = 0,
@@ -69,7 +43,6 @@ local raceState = {
     startTime = 0,
     lastActivity = 0,
     active = false,
-    winnerShown = false,
 }
 
 local LANE_W = 140
@@ -78,33 +51,6 @@ local TRACK_TOP = -6
 
 local activeFights = {} -- Per-mob GUID combat table so tab-swapping never wipes a mob's score/timer!
 local combatKills = 0   -- Kills chained in the current combat pull for Multi-K.O. bonus!
-
-local function getPlayerHPPct()
-    local pCur = AIO.SafeNumber(UnitHealth("player"), nil)
-    local pMax = AIO.SafeNumber(UnitHealthMax("player"), nil)
-    if pCur and pMax and pMax > 0 then
-        return math.max(0, math.min(100, (pCur / pMax) * 100))
-    end
-    if UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
-        local ok, pct = pcall(UnitHealthPercent, "player", false, CurveConstants.ScaleTo100)
-        if ok and not AIO.IsSecret(pct) and type(pct) == "number" then
-            return math.max(0, math.min(100, pct))
-        end
-    end
-    return nil
-end
-
-local function sampleLowestHPForActiveFights()
-    local pct = getPlayerHPPct()
-    if pct == nil then return nil end
-    raceState.inPct = pct
-    for _, f in pairs(activeFights) do
-        if not f.recorded and pct < (f.lowestHP or 100) then
-            f.lowestHP = pct
-        end
-    end
-    return pct
-end
 
 local function getCurrentTargetKeyAndName()
     local name = AIO.Readable(UnitName("target"))
@@ -671,22 +617,6 @@ local function addComboScore(pts, isFinisherBonus, tierBump, baseScorePts)
     refreshComboVisual(now, newIdx > prevIdx, isFinisherBonus)
 end
 
-local function updateRaceBars()
-    -- Borderless arcade combo rank updates dynamically via addComboScore & onRaceUpdate fuse
-end
-
-local function showRaceWinner()
-    if comboState.rankIdx >= 3 and raceRight and raceRight.SubText then
-        local rank = COMBO_RANKS[comboState.rankIdx]
-        if rank then
-            raceRight.SubText:SetText("RANK " .. rank.grade .. " K.O.!")
-            if AIO.FX then
-                AIO.FX:SpawnBurst(raceRight, "sparkle", rank.r, rank.g, rank.b, 52, 0, (LANE_H * 0.5) + 14)
-            end
-        end
-    end
-end
-
 local raceTickerFrame
 local raceAcc = 0
 
@@ -860,13 +790,7 @@ local function resetRaceState()
     raceState.outTotal = 0
     raceState.inHits = 0
     raceState.outHits = 0
-    raceState.inPct = 100
-    raceState.outPct = 100
-    raceState.inProgress = 0
-    raceState.outProgress = 0
     raceState.startTime = GetTime()
-    raceState.winnerShown = false
-    updateRaceBars()
 end
 
 function CT:TestRace()
@@ -875,14 +799,14 @@ function CT:TestRace()
     isTestingRace = true
     C_Timer.After(4.5, function() isTestingRace = false end)
     local script = {
-        { t = 0.00, side = "RIGHT", dmg = 248, crit = false, hp = 84 },
-        { t = 0.25, side = "LEFT",  dmg = 135, crit = false, hp = 91 },
-        { t = 0.50, side = "RIGHT", dmg = 612, crit = true,  hp = 60 },
-        { t = 0.75, side = "LEFT",  dmg = 290, crit = true,  hp = 72 },
-        { t = 1.00, side = "RIGHT", dmg = 310, crit = false, hp = 44 },
-        { t = 1.25, side = "RIGHT", dmg = 405, crit = false, hp = 24 },
-        { t = 1.50, side = "LEFT",  dmg = 164, crit = false, hp = 61 },
-        { t = 1.75, side = "RIGHT", dmg = 845, crit = true,  hp = 0  },
+        { t = 0.00, side = "RIGHT", dmg = 248, crit = false },
+        { t = 0.25, side = "LEFT",  dmg = 135, crit = false },
+        { t = 0.50, side = "RIGHT", dmg = 612, crit = true  },
+        { t = 0.75, side = "LEFT",  dmg = 290, crit = true  },
+        { t = 1.00, side = "RIGHT", dmg = 310, crit = false },
+        { t = 1.25, side = "RIGHT", dmg = 405, crit = false },
+        { t = 1.50, side = "LEFT",  dmg = 164, crit = false },
+        { t = 1.75, side = "RIGHT", dmg = 845, crit = true  },
     }
     for i = 1, #script do
         local ev = script[i]
@@ -890,224 +814,22 @@ function CT:TestRace()
             if ev.side == "LEFT" then
                 raceState.inTotal = raceState.inTotal + ev.dmg
                 raceState.inHits = raceState.inHits + 1
-                raceState.inPct = ev.hp
-                raceState.inProgress = math.max(0, math.min(1, 1 - ev.hp / 100))
                 spawnRaceDrop("LEFT", ev.crit and ("*-" .. ev.dmg .. "!") or ("-" .. ev.dmg), 1.00, ev.crit and 0.20 or 0.34, 0.24, ev.crit, false, false)
             else
                 raceState.outTotal = raceState.outTotal + ev.dmg
                 raceState.outHits = raceState.outHits + 1
-                raceState.outPct = ev.hp
-                raceState.outProgress = math.max(0, math.min(1, 1 - ev.hp / 100))
                 spawnRaceDrop("RIGHT", ev.crit and ("*" .. ev.dmg .. "!*") or tostring(ev.dmg), 1.00, ev.crit and 0.90 or 0.78, ev.crit and 0.14 or 0.22, ev.crit, false, false)
                 addComboScore(ev.crit and 5 or 3, i == #script)
-            end
-            updateRaceBars()
-            if i == #script then
-                showRaceWinner()
             end
         end)
     end
 end
 
-function CT:ApplyCVars()
-    if not AIO.db.combatText.enabled then return end
-    local db = AIO.db.combatText
-    local pr = self.Presets[db.preset] or self.Presets.CrispPop
-
-    AIO:DeferOutOfCombat("ct_cvars", function()
-        local hideWorld = (db.hideBlizzWorldText ~= false) and (db.damageRace ~= false)
-        local dmg = (not hideWorld and db.showDamage) and "1" or "0"
-        local per = (not hideWorld and db.showPeriodic) and "1" or "0"
-        local heal = (not hideWorld and db.showHealing) and "1" or "0"
-        local pet = (not hideWorld and db.showPetDamage) and "1" or "0"
-
-        setCVarSafe("floatingCombatTextCombatDamage_v2", dmg)
-        setCVarSafe("floatingCombatTextCombatLogPeriodicSpells_v2", per)
-        setCVarSafe("floatingCombatTextCombatHealing_v2", heal)
-        setCVarSafe("floatingCombatTextPetMeleeDamage_v2", pet)
-        setCVarSafe("floatingCombatTextPetSpellDamage_v2", pet)
-
-        setCVarSafe("floatingCombatTextCombatDamage", dmg)
-        setCVarSafe("floatingCombatTextCombatLogPeriodicSpells", per)
-        setCVarSafe("floatingCombatTextCombatHealing", heal)
-
-        setCVarSafe("WorldTextScale", string.format("%.2f", db.worldTextScale or pr.worldTextScale))
-        setCVarSafe("WorldTextRampDuration", string.format("%.2f", pr.rampDuration))
-        setCVarSafe("WorldTextGravity", string.format("%.2f", pr.gravity))
-        setCVarSafe("floatingCombatTextFloatMode", tostring(db.floatMode or pr.floatMode))
-        setCVarSafe("floatingCombatTextCombatDamageDirectionalScale", string.format("%.2f", db.directionalScale or pr.directionalScale))
-    end)
-end
-
-function CT:ApplyPreset(key)
-    local pr = self.Presets[key]
-    if not pr then return end
-    AIO.db.combatText.preset = key
-    AIO.db.combatText.worldTextScale = pr.worldTextScale
-    AIO.db.combatText.floatMode = pr.floatMode
-    AIO.db.combatText.directionalScale = pr.directionalScale
-    self:ApplyCVars()
-    AIO:FireCallback("PROFILE_OR_SETTINGS_CHANGED")
-    AIO:Print("Damage Numbers preset applied: |cFFFFFFFF" .. pr.label .. "|r")
-end
-
-local function buildBanner()
-    if bannerFrame then return bannerFrame end
-    bannerFrame = CreateFrame("Frame", "AIOCombatBanner", UIParent)
-    bannerFrame:SetSize(300, 34)
-    bannerFrame:SetFrameStrata("HIGH")
-    AIO.Theme:StylePanel(bannerFrame, { accentRim = true, alpha = 0.88 })
-    bannerFrame._aioCustomBorder = true
-
-    local icon = bannerFrame:CreateTexture(nil, "OVERLAY")
-    icon._aioKeep = true
-    icon:SetSize(18, 18)
-    icon:SetPoint("LEFT", bannerFrame, "LEFT", 14, 0)
-    icon:SetTexture(AIO.Theme:Media("Icon_Combat"))
-    bannerFrame.Icon = icon
-
-    local txt = bannerFrame:CreateFontString(nil, "OVERLAY")
-    txt:SetPoint("CENTER", bannerFrame, "CENTER", 8, 0)
-    AIO.Theme:StyleDisplayFont(txt, 17, "OUTLINE")
-    bannerFrame.Text = txt
-
-    local ag = bannerFrame:CreateAnimationGroup()
-    local fadeIn = ag:CreateAnimation("Alpha")
-    fadeIn:SetFromAlpha(0)
-    fadeIn:SetToAlpha(1)
-    fadeIn:SetDuration(0.18)
-    fadeIn:SetOrder(1)
-
-    local hold = ag:CreateAnimation("Alpha")
-    hold:SetFromAlpha(1)
-    hold:SetToAlpha(1)
-    hold:SetDuration(1.0)
-    hold:SetOrder(2)
-
-    local fadeOut = ag:CreateAnimation("Alpha")
-    fadeOut:SetFromAlpha(1)
-    fadeOut:SetToAlpha(0)
-    fadeOut:SetDuration(0.42)
-    fadeOut:SetOrder(3)
-
-    ag:SetScript("OnFinished", function() bannerFrame:Hide() end)
-    bannerFrame.Anim = ag
-
-    bannerFrame:Hide()
-    AIO.Mover:Register("CombatBanner", bannerFrame, "Combat State Banner", { "CENTER", "CENTER", 0, 185 })
-    return bannerFrame
-end
-
-function CT:ShowBanner(text, r, g, b, isLevelUp)
-    if not AIO.db.combatText.showCombatBanners then return end
-    local bf = buildBanner()
-    bf.Text:SetTextColor(r, g, b, 1)
-    bf.Icon:SetVertexColor(r, g, b, 1)
-    AIO.Theme:SetBorderColor(bf, r, g, b, 1.0, true)
-    bf.Anim:Stop()
-    bf:SetAlpha(1)
-    bf:Show()
-    bf.Anim:Play()
-    if AIO.FX then
-        AIO.FX:MenuPop(bf)
-        AIO.FX:Typewriter(bf.Text, text, { speed = 0.022, cursor = "_" })
-        if isLevelUp then
-            AIO.FX:TriggerLevelUpFanfare(bf)
-        end
-    else
-        bf.Text:SetText(text)
-    end
-end
-
-local function onFeedUpdate(self, dt)
-    local stepped = (AIO.FX and AIO.FX:IsEnabled("steppedMotion"))
-    local i = 1
-    while i <= #activeFloaters do
-        local f = activeFloaters[i]
-        f.age = f.age + dt
-        if f.age >= f.life then
-            f:Hide()
-            table.remove(activeFloaters, i)
-            floaterPool[#floaterPool + 1] = f
-        else
-            local prog = f.age / f.life
-            local y = f.startY + prog * f.rise
-            local x = f.startX + math.sin(prog * math.pi) * f.arc
-            if stepped then
-                -- Chunky 3px retro NES pixel-grid stepped motion!
-                x = math.floor(x / 3 + 0.5) * 3
-                y = math.floor(y / 3 + 0.5) * 3
-            end
-            f:ClearAllPoints()
-            f:SetPoint("CENTER", feedFrame, "CENTER", x, y)
-            local alpha = 1
-            if prog < 0.14 then alpha = prog / 0.14
-            elseif prog > 0.72 then alpha = 1 - ((prog - 0.72) / 0.28) end
-            if stepped then
-                alpha = math.floor(alpha * 4 + 0.5) / 4
-            end
-            f:SetAlpha(math.max(0, math.min(1, alpha)))
-            i = i + 1
-        end
-    end
-    -- Zero idle CPU when no floaters are animating!
-    if #activeFloaters == 0 then
-        self:SetScript("OnUpdate", nil)
-    end
-end
-
-local function buildFeedFrame()
-    if feedFrame then return feedFrame end
-    feedFrame = CreateFrame("Frame", "AIOCombatFeed", UIParent)
-    feedFrame:SetSize(260, 140)
-    feedFrame:SetFrameStrata("MEDIUM")
-    AIO.Mover:Register("CombatFeed", feedFrame, "Combat & Event Feed", { "CENTER", "CENTER", 0, 105 })
-    return feedFrame
-end
-
-function CT:PushFloater(text, r, g, b, size, isSecretPassThrough)
-    if not AIO.db.combatText.showEventFeed then return end
-    local ff = buildFeedFrame()
-
-    local fs = table.remove(floaterPool)
-    if not fs then
-        fs = ff:CreateFontString(nil, "OVERLAY")
-    end
-    AIO.Theme:StyleDisplayFont(fs, size or 14, "OUTLINE")
-    fs:SetTextColor(r or 1, g or 1, b or 1, 1)
-
-    if isSecretPassThrough then
-        pcall(fs.SetText, fs, text)
-    else
-        fs:SetText(tostring(text or ""))
-    end
-
-    fs.age = 0
-    fs.life = 1.65
-    fs.startX = math.random(-28, 28)
-    fs.startY = -20 - math.min(40, #activeFloaters * 12)
-    fs.rise = 92
-    fs.arc = math.random(-14, 14)
-    fs:SetAlpha(0)
-    fs:ClearAllPoints()
-    fs:SetPoint("CENTER", ff, "CENTER", fs.startX, fs.startY)
-    fs:Show()
-
-    activeFloaters[#activeFloaters + 1] = fs
-    if not ff:GetScript("OnUpdate") then
-        ff:SetScript("OnUpdate", onFeedUpdate)
-    end
-end
-
 function CT:Init()
-    if not AIO.db.combatText.enabled then return end
+    if initialized or not AIO.db.combatText.enabled then return end
+    initialized = true
 
-    self:ApplyCVars()
-    buildBanner()
-    buildFeedFrame()
     ensureRaceLanes()
-
-    lastXP = AIO.SafeNumber(UnitXP("player"), nil)
 
     AIO:RegisterEvent("PLAYER_REGEN_DISABLED", function()
         if not AIO.db.combatText.enabled then return end
@@ -1118,29 +840,25 @@ function CT:Init()
     end)
     AIO:RegisterEvent("PLAYER_TARGET_CHANGED", function()
         if not AIO.db.combatText.enabled then return end
-        raceState.outProgress = 0
-        raceState.winnerShown = false
         local key, tn = getCurrentTargetKeyAndName()
         if key and AIO.Readable(UnitAffectingCombat("player")) == true and AIO.Readable(UnitIsDeadOrGhost("target")) ~= true then
-            -- Switch to (or create) this mob's independent fight entry — NEVER wiping other mobs!
             local fight = getOrCreateFight(key, tn, GetTime())
-            comboState.activeKey = key
-            comboState.enemyName = tn
-            comboState.score = fight.score
-            if comboState.heat > 0 then refreshComboVisual(GetTime(), false, false) end
+            if fight then
+                comboState.activeKey = key
+                comboState.enemyName = tn
+                comboState.score = fight.score
+                if comboState.heat > 0 then refreshComboVisual(GetTime(), false, false) end
+            end
         end
-        updateRaceBars()
     end)
     AIO:RegisterEvent("PLAYER_REGEN_ENABLED", function()
         if not AIO.db.combatText.enabled then return end
         local playerAlive = (AIO.Readable(UnitIsDeadOrGhost("player")) ~= true)
         local targetExists = (AIO.Readable(UnitExists("target")) == true)
         local targetDied = targetExists and (AIO.Readable(UnitIsDeadOrGhost("target")) == true)
-        -- If player survived combat and target is dead or already cleared, count as kill & always show recap!
         finalizeEnemyScore(playerAlive and (targetDied or not targetExists), true)
         finalizeAllRemainingFights(playerAlive)
         local keepTally = GetTime() < (comboState.tallyUntil or 0)
-        -- Immediately clear Combo Rank, prompts & floating drops when leaving combat (keep Stage Clear tally for 2.6s if active!)
         hideComboRank(keepTally)
         for i = #raceDrops, 1, -1 do
             local d = raceDrops[i]
@@ -1159,75 +877,14 @@ function CT:Init()
         CT:ShowBanner(msg, p.success[1], p.success[2], p.success[3])
     end)
 
-    AIO:RegisterEvent("PLAYER_XP_UPDATE", function(_, unit)
-        if not AIO.db.combatText.enabled or (unit and unit ~= "player") then return end
-        local cur = AIO.SafeNumber(UnitXP("player"), nil)
-        if cur and lastXP and cur > lastXP then
-            CT:PushFloater("+" .. AIO:FormatNumber(cur - lastXP) .. " XP", 0.72, 0.45, 1.0, 14)
-        end
-        if cur then lastXP = cur end
-    end)
-
-    AIO:RegisterEvent("PLAYER_LEVEL_UP", function(_, newLevel)
-        if not AIO.db.combatText.enabled then return end
-        local lvl = AIO.SafeNumber(newLevel, nil) or "?"
-        local p = AIO.Theme:Get()
-        CT:ShowBanner("* LEVEL UP! - LV." .. tostring(lvl) .. " *", p.accent[1], p.accent[2], p.accent[3], true)
-        lastXP = nil
-    end)
-
     AIO:RegisterEvent("UNIT_HEALTH", function(_, unit)
-        if not AIO.db.combatText.enabled then return end
-        if unit == "player" then
-            local pct = sampleLowestHPForActiveFights()
-            if pct ~= nil then
-                raceState.inProgress = math.max(0, math.min(1, 1 - (pct / 100)))
-                updateRaceBars()
-                if AIO.db.combatText.showLowResourceAlerts and pct < 25 and not AIO.Readable(UnitIsDeadOrGhost("player")) then
-                    local now = GetTime()
-                    if now - lastLowHealthAlert > 6 then
-                        lastLowHealthAlert = now
-                        CT:PushFloater("LOW HEALTH!", 1.0, 0.22, 0.26, 17)
-                    end
-                end
-            end
-        elseif unit == "target" then
-            local cur = AIO.SafeNumber(UnitHealth("target"), nil)
-            local max = AIO.SafeNumber(UnitHealthMax("target"), nil)
-            local isDead = AIO.Readable(UnitIsDeadOrGhost("target")) == true
-            if isDead then
-                raceState.outPct = 0
-                raceState.outProgress = 1
-                updateRaceBars()
-                finalizeEnemyScore(true)
-                if raceState.active and not raceState.winnerShown then
-                    raceState.winnerShown = true
-                    showRaceWinner("RIGHT", "* WIN! *", 1.0, 0.92, 0.22)
-                end
-            elseif cur and max and max > 0 then
-                raceState.outPct = math.max(0, math.min(100, (cur / max) * 100))
-                raceState.outProgress = math.max(0, math.min(1, 1 - (cur / max)))
-                updateRaceBars()
-            end
+        if unit ~= "target" or not AIO.db.combatText.enabled then return end
+        if AIO.Readable(UnitIsDeadOrGhost("target")) == true then
+            finalizeEnemyScore(true)
         end
     end)
 
-    AIO:RegisterEvent("UNIT_POWER_UPDATE", function(_, unit)
-        if not AIO.db.combatText.enabled or unit ~= "player" or not AIO.db.combatText.showLowResourceAlerts then return end
-        local pType = AIO.SafeNumber(UnitPowerType("player"), nil)
-        if pType ~= 0 then return end
-        local cur = AIO.SafeNumber(UnitPower("player", 0), nil)
-        local max = AIO.SafeNumber(UnitPowerMax("player", 0), nil)
-        if cur and max and max > 0 and (cur / max) < 0.18 and AIO.Readable(UnitAffectingCombat("player")) then
-            local now = GetTime()
-            if now - lastLowManaAlert > 8 then
-                lastLowManaAlert = now
-                CT:PushFloater("LOW MANA", 0.24, 0.62, 1.0, 15)
-            end
-        end
-    end)
-
-    -- Secret-safe 8-Bit Damage Race + Event Feed (LEFT = DMG ON ME | RIGHT = DMG ON THEM!)
+    -- Secret-safe 8-Bit Floating Numbers + Arcade Combo Feed (LEFT = DMG ON ME | RIGHT = DMG ON THEM!)
     AIO:RegisterEvent("UNIT_COMBAT", function(_, unit, action, flags, amount)
         if not AIO.db.combatText.enabled then return end
         if unit ~= "player" and unit ~= "target" then return end
@@ -1244,7 +901,6 @@ function CT:Init()
                     end
                 end
                 if AIO.IsSecret(amount) then
-                    raceState.inProgress = math.min(1, raceState.inProgress + 0.08)
                     spawnRaceDrop("LEFT", amount, 1.0, isCrit and 0.18 or 0.34, 0.24, isCrit, true, false)
                 elseif type(amount) == "number" and amount > 0 then
                     raceState.inTotal = raceState.inTotal + amount
@@ -1254,7 +910,6 @@ function CT:Init()
                     local txt = isCrit and ("* -" .. AIO:FormatNumber(amount) .. "! *") or ("-" .. AIO:FormatNumber(amount))
                     spawnRaceDrop("LEFT", txt, 1.0, isCrit and 0.18 or 0.34, 0.24, isCrit, false, false)
                 end
-                updateRaceBars()
             elseif safeAction == "DODGE" or safeAction == "PARRY" or safeAction == "BLOCK" or safeAction == "MISS" or safeAction == "IMMUNE" or safeAction == "RESIST" then
                 spawnRaceDrop("LEFT", "* " .. safeAction .. "! *", 0.42, 0.92, 1.0, false, false, false, 15)
                 addComboScore(1.2, false, nil, 150) -- Evading keeps your heat alive & awards +150 style pts!
@@ -1291,7 +946,6 @@ function CT:Init()
                 end
 
                 if AIO.IsSecret(amount) then
-                    raceState.outProgress = math.min(1, raceState.outProgress + (boost and boost.kind == "EVIS" and (0.06 * (boost.cp or 1)) or 0.10))
                     spawnRaceDrop("RIGHT", amount, r, g, b, isCrit or (boost and boost.kind == "EVIS" and (boost.cp or 1) >= 4), true, false, customSz)
                 elseif type(amount) == "number" and amount > 0 then
                     raceState.outTotal = raceState.outTotal + amount
@@ -1324,7 +978,6 @@ function CT:Init()
                     end
                 end
                 addComboScore(pts, isFin, tierBump, basePts)
-                updateRaceBars()
             elseif safeAction == "DODGE" or safeAction == "PARRY" or safeAction == "BLOCK" or safeAction == "MISS" or safeAction == "IMMUNE" or safeAction == "RESIST" then
                 spawnRaceDrop("RIGHT", safeAction, 0.72, 0.74, 0.82, false, false, false)
             end
@@ -1545,18 +1198,15 @@ function CT:Refresh()
     local enabled = AIO.db.combatText.enabled ~= false
     local raceOn = enabled and (AIO.db.combatText.damageRace ~= false)
     if AIO.Mover then
-        AIO.Mover:SetEnabled("CombatBanner", enabled)
-        AIO.Mover:SetEnabled("CombatFeed", enabled)
         AIO.Mover:SetEnabled("DamageRaceLeft", raceOn)
         AIO.Mover:SetEnabled("DamageRaceRight", raceOn)
     end
     if not enabled then
-        if bannerFrame then bannerFrame:Hide() end
         if raceLeft then raceLeft:Hide() end
         if raceRight then raceRight:Hide() end
         return
     end
-    if not bannerFrame then
+    if not initialized then
         self:Init()
         return
     end
@@ -1565,5 +1215,4 @@ function CT:Refresh()
         if raceLeft then raceLeft:Hide() end
         if raceRight then raceRight:Hide() end
     end
-    self:ApplyCVars()
 end
