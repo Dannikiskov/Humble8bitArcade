@@ -646,9 +646,13 @@ local function buildUnitFrame(unit, cfgKey, opts)
 
             btn:EnableMouse(true)
             btn:SetScript("OnEnter", function(selfBtn)
-                if not selfBtn.auraInstanceID then return end
+                if selfBtn.auraInstanceID == nil then return end
                 GameTooltip:SetOwner(selfBtn, "ANCHOR_TOP")
-                if GameTooltip.SetUnitAuraByAuraInstanceID then
+                if selfBtn.isDebuff and GameTooltip.SetUnitDebuffByAuraInstanceID then
+                    pcall(GameTooltip.SetUnitDebuffByAuraInstanceID, GameTooltip, "target", selfBtn.auraInstanceID)
+                elseif (not selfBtn.isDebuff) and GameTooltip.SetUnitBuffByAuraInstanceID then
+                    pcall(GameTooltip.SetUnitBuffByAuraInstanceID, GameTooltip, "target", selfBtn.auraInstanceID)
+                elseif GameTooltip.SetUnitAuraByAuraInstanceID then
                     pcall(GameTooltip.SetUnitAuraByAuraInstanceID, GameTooltip, "target", selfBtn.auraInstanceID)
                 end
                 GameTooltip:Show()
@@ -1046,7 +1050,7 @@ local TARGET_DEBUFF_COLORS = {
 }
 
 function UF:UpdateTargetAuras(frame)
-    if not frame.TargetAuras or not AIO.db.unitFrames.target.showAuras then
+    if not frame.TargetAuras or (AIO.db.unitFrames.target and AIO.db.unitFrames.target.showAuras == false) then
         if frame.TargetAuras then frame.TargetAuras:Hide() end
         return
     end
@@ -1060,11 +1064,16 @@ function UF:UpdateTargetAuras(frame)
     local shown = 0
     local seenIDs = {}
 
-    local function applyAuraSlot(aura, isDebuff, isPlayerCast)
+    local function applyAuraSlot(aura, forcedInstID, isDebuff, isPlayerCast)
         if shown >= #icons then return end
-        if AIO.IsSecret(aura) or not aura then return end
-        local instID = aura.auraInstanceID
-        if not AIO.IsSecret(instID) and instID ~= nil then
+        if aura == nil and forcedInstID == nil then return end
+
+        local instID = forcedInstID
+        if instID == nil and aura ~= nil then
+            local okID, idVal = pcall(function() return aura.auraInstanceID end)
+            if okID then instID = idVal end
+        end
+        if instID ~= nil and not AIO.IsSecret(instID) then
             if seenIDs[instID] then return end
             seenIDs[instID] = true
         end
@@ -1072,7 +1081,18 @@ function UF:UpdateTargetAuras(frame)
         shown = shown + 1
         local btn = icons[shown]
         btn.auraInstanceID = instID
-        pcall(btn.Icon.SetTexture, btn.Icon, aura.icon)
+        btn.isDebuff = isDebuff
+
+        -- Pass aura.icon straight to C++ SetTexture without Lua-inspecting secret values!
+        local okTex = false
+        if aura ~= nil then
+            okTex = pcall(function()
+                btn.Icon:SetTexture(aura.icon)
+            end)
+        end
+        if not okTex then
+            btn.Icon:SetTexture(134400)
+        end
 
         local cdApplied = false
         if instID ~= nil and C_UnitAuras and C_UnitAuras.GetAuraDuration and btn.Cooldown.SetCooldownFromDurationObject then
@@ -1085,9 +1105,19 @@ function UF:UpdateTargetAuras(frame)
                 end
             end
         end
-        if not cdApplied then
-            local d = AIO.SafeNumber(aura.duration, 0) or 0
-            local exp = AIO.SafeNumber(aura.expirationTime, 0) or 0
+        if not cdApplied and aura ~= nil and btn.Cooldown.SetCooldownFromExpirationTime then
+            local okExp = pcall(function()
+                btn.Cooldown:SetCooldownFromExpirationTime(aura.expirationTime, aura.duration)
+            end)
+            if okExp then
+                btn.Cooldown:Show()
+                cdApplied = true
+            end
+        end
+        if not cdApplied and aura ~= nil then
+            local okRaw, dRaw, expRaw = pcall(function() return aura.duration, aura.expirationTime end)
+            local d = okRaw and AIO.SafeNumber(dRaw, 0) or 0
+            local exp = okRaw and AIO.SafeNumber(expRaw, 0) or 0
             if d > 0 and exp > 0 then
                 pcall(btn.Cooldown.SetCooldown, btn.Cooldown, exp - d, d)
                 btn.Cooldown:Show()
@@ -1099,16 +1129,23 @@ function UF:UpdateTargetAuras(frame)
         if instID ~= nil and C_UnitAuras and C_UnitAuras.GetAuraApplicationDisplayCount then
             local okC = pcall(function()
                 local cnt = C_UnitAuras.GetAuraApplicationDisplayCount("target", instID, 2, 99)
-                if cnt ~= nil then btn.Count:SetText(cnt) else btn.Count:SetText("") end
+                btn.Count:SetText(cnt)
             end)
             if not okC then btn.Count:SetText("") end
-        else
-            local apps = AIO.SafeNumber(aura.applications, 0) or 0
+        elseif aura ~= nil then
+            local okA, appsRaw = pcall(function() return aura.applications end)
+            local apps = okA and AIO.SafeNumber(appsRaw, 0) or 0
             btn.Count:SetText(apps > 1 and tostring(apps) or "")
+        else
+            btn.Count:SetText("")
         end
 
         if isDebuff then
-            local dtype = AIO.Readable(aura.dispelName)
+            local okDT, rawDT = false, nil
+            if aura ~= nil then
+                okDT, rawDT = pcall(function() return aura.dispelName end)
+            end
+            local dtype = okDT and AIO.Readable(rawDT) or nil
             local dc = dtype and TARGET_DEBUFF_COLORS[dtype]
             if dc then
                 AIO.Theme:SetBorderColor(btn, dc[1], dc[2], dc[3], 1.0, true)
@@ -1126,23 +1163,47 @@ function UF:UpdateTargetAuras(frame)
 
     local function fill(filter, maxSlots, isDebuff, isPlayerCast)
         if not C_UnitAuras then return end
-        local usedBatch = false
-        if C_UnitAuras.GetUnitAuras then
-            local ok, auras = pcall(C_UnitAuras.GetUnitAuras, "target", filter, maxSlots)
-            if ok and not AIO.IsSecret(auras) and type(auras) == "table" then
-                usedBatch = true
-                for i = 1, #auras do
-                    if shown >= #icons then break end
-                    applyAuraSlot(auras[i], isDebuff, isPlayerCast)
-                end
+        local fetched = false
+
+        -- 1. Preferred WoW 12.0 / Forever 16001 secret-safe instance ID path
+        if C_UnitAuras.GetUnitAuraInstanceIDs and C_UnitAuras.GetAuraDataByAuraInstanceID then
+            local ok, ids = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, "target", filter, maxSlots)
+            if ok and type(ids) == "table" then
+                local okLoop = pcall(function()
+                    for i = 1, #ids do
+                        if shown >= #icons then break end
+                        local instID = ids[i]
+                        if instID ~= nil then
+                            local okA, aura = pcall(C_UnitAuras.GetAuraDataByAuraInstanceID, "target", instID)
+                            applyAuraSlot(okA and aura or nil, instID, isDebuff, isPlayerCast)
+                        end
+                    end
+                end)
+                if okLoop then fetched = true end
             end
         end
-        if not usedBatch and C_UnitAuras.GetAuraDataByIndex then
+
+        -- 2. Batch table fallback (do NOT reject tables via AIO.IsSecret / issecrettable!)
+        if not fetched and C_UnitAuras.GetUnitAuras then
+            local ok, auras = pcall(C_UnitAuras.GetUnitAuras, "target", filter, maxSlots)
+            if ok and type(auras) == "table" then
+                local okLoop = pcall(function()
+                    for i = 1, #auras do
+                        if shown >= #icons then break end
+                        applyAuraSlot(auras[i], nil, isDebuff, isPlayerCast)
+                    end
+                end)
+                if okLoop then fetched = true end
+            end
+        end
+
+        -- 3. Index fallback
+        if not fetched and C_UnitAuras.GetAuraDataByIndex then
             for i = 1, maxSlots do
                 if shown >= #icons then break end
                 local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "target", i, filter)
-                if not ok or (not AIO.IsSecret(aura) and aura == nil) then break end
-                applyAuraSlot(aura, isDebuff, isPlayerCast)
+                if not ok or aura == nil then break end
+                applyAuraSlot(aura, nil, isDebuff, isPlayerCast)
             end
         end
     end
@@ -1154,6 +1215,7 @@ function UF:UpdateTargetAuras(frame)
 
     for i = shown + 1, #icons do
         icons[i].auraInstanceID = nil
+        icons[i].isDebuff = nil
         icons[i]:Hide()
     end
 end
