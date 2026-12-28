@@ -7,6 +7,8 @@ local castbarMoverReg = {}
 local castbarPosGuarded = {}
 local castbarMoverLock = {}
 local castbarPosQueued = {}
+local castbarParentLock = {}
+local castbarParentQueued = {}
 local auraContainerHooked = false
 local auraAnchorLock = false
 local auraLayoutQueued = false
@@ -154,25 +156,66 @@ local function hookTargetAuraContainer()
     if tf.UpdateAuraContainerAnchors then hooksecurefunc(tf, "UpdateAuraContainerAnchors", onAnchorOnly) end
 end
 
-local function preserveCastbar(cb, reparentToUI)
-    if not cb then return end
-    if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
-    if reparentToUI and not InCombatLockdown() then
-        local par = cb.GetParent and cb:GetParent()
-        if par and par ~= UIParent then
-            pcall(cb.SetParent, cb, UIParent)
-        end
+local function ensureCastbarParent(cb)
+    if not cb or (EditModeManagerFrame and EditModeManagerFrame:IsShown()) then return end
+    if InCombatLockdown() then
+        AIO:DeferOutOfCombat("uf_castbar_parent", function() ensureCastbarParent(cb) end)
+        return
+    end
+    local par = cb.GetParent and cb:GetParent()
+    if par and par ~= UIParent then
+        castbarParentLock[cb] = true
+        pcall(cb.SetParent, cb, UIParent)
+        castbarParentLock[cb] = nil
     end
     if cb.SetIgnoreParentAlpha then pcall(cb.SetIgnoreParentAlpha, cb, true) end
     if cb.SetIgnoreParentScale then pcall(cb.SetIgnoreParentScale, cb, true) end
     if cb.SetAlpha then pcall(cb.SetAlpha, cb, 1) end
+    if cb.SetScale then
+        pcall(cb.SetScale, cb, (AIO.db and AIO.db.unitFrames and AIO.db.unitFrames.castbarScale) or 1.0)
+    end
+    if AIO.Mover and AIO.Mover.Frames and AIO.Mover.Frames.DefaultCastbar then
+        AIO.Mover:ApplyOne("DefaultCastbar")
+    end
+end
+
+local function preserveCastbar(cb, reparentToUI)
+    if not cb then return end
+    if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
+    if reparentToUI then
+        ensureCastbarParent(cb)
+    else
+        if cb.SetIgnoreParentAlpha then pcall(cb.SetIgnoreParentAlpha, cb, true) end
+        if cb.SetIgnoreParentScale then pcall(cb.SetIgnoreParentScale, cb, true) end
+        if cb.SetAlpha then pcall(cb.SetAlpha, cb, 1) end
+    end
     if not preservedCastbars[cb] and cb.HookScript then
         preservedCastbars[cb] = true
         cb:HookScript("OnShow", function(bar)
             if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
+            if reparentToUI and not InCombatLockdown() then
+                local par = bar.GetParent and bar:GetParent()
+                if par and par ~= UIParent then
+                    castbarParentLock[bar] = true
+                    pcall(bar.SetParent, bar, UIParent)
+                    castbarParentLock[bar] = nil
+                end
+            end
             if bar.SetIgnoreParentAlpha then pcall(bar.SetIgnoreParentAlpha, bar, true) end
             if bar.SetAlpha then pcall(bar.SetAlpha, bar, 1) end
         end)
+        if reparentToUI and cb.SetParent then
+            hooksecurefunc(cb, "SetParent", function(bar, newParent)
+                if castbarParentLock[bar] or newParent == UIParent then return end
+                if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
+                if castbarParentQueued[bar] then return end
+                castbarParentQueued[bar] = true
+                C_Timer.After(0, function()
+                    castbarParentQueued[bar] = nil
+                    ensureCastbarParent(bar)
+                end)
+            end)
+        end
     end
 end
 
@@ -269,6 +312,14 @@ function BH:Init()
             BH:SyncTargetAuras(true, false)
         end
     end)
+    local function restoreCastbarAfterTransit()
+        C_Timer.After(0.2, preserveAllCastbars)
+    end
+    AIO:RegisterEvent("PLAYER_CONTROL_GAINED", restoreCastbarAfterTransit)
+    AIO:RegisterEvent("UNIT_EXITED_VEHICLE", function(_, unit)
+        if unit == "player" then restoreCastbarAfterTransit() end
+    end)
+    AIO:RegisterEvent("PLAYER_ENTERING_WORLD", restoreCastbarAfterTransit)
     C_Timer.After(0.5, function()
         preserveAllCastbars()
         BH:SyncTargetAuras(true)
