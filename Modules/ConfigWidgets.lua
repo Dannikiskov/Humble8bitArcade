@@ -9,6 +9,8 @@ local CLASSIC_UI_FONT = (GameFontNormal and select(1, GameFontNormal:GetFont()))
 local refreshCallbacks = {}
 local searchIndex = {}
 local currentBuildTab = nil
+local currentBuildSubTab = nil
+local currentBuildSubLabel = nil
 local currentBuildSF = nil
 local dropdownPopup
 local dropdownOwner
@@ -55,9 +57,12 @@ end
 
 function UI:RegisterSearchItem(title, y, widget)
     if not currentBuildTab or not title or title == "" then return end
+    local baseLabel = self.TabLabels[currentBuildTab] or currentBuildTab
+    local fullLabel = currentBuildSubLabel and (baseLabel .. " > " .. currentBuildSubLabel) or baseLabel
     searchIndex[#searchIndex + 1] = {
         tab      = currentBuildTab,
-        tabLabel = self.TabLabels[currentBuildTab] or currentBuildTab,
+        subTab   = currentBuildSubTab,
+        tabLabel = fullLabel,
         sf       = currentBuildSF,
         title    = title,
         lower    = string.lower(title),
@@ -72,12 +77,14 @@ end
 
 function UI:ClearBuildContext()
     currentBuildTab = nil
+    currentBuildSubTab = nil
+    currentBuildSubLabel = nil
     currentBuildSF = nil
 end
 
-function UI:MakeScrollPage(parent, name)
+function UI:MakeScrollPage(parent, name, topInset, tabKey, subKey, subLabel)
     local sf = CreateFrame("ScrollFrame", "H8AConfigScroll_" .. name, parent, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, -10)
+    sf:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, -(topInset or 10))
     sf:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -28, 10)
     local content = CreateFrame("Frame", nil, sf)
     content:SetWidth(520)
@@ -85,9 +92,95 @@ function UI:MakeScrollPage(parent, name)
     sf:SetScrollChild(content)
     sf.Content = content
     sf:Hide()
-    currentBuildTab = name
+    currentBuildTab = tabKey or name
+    currentBuildSubTab = subKey
+    currentBuildSubLabel = subLabel
     currentBuildSF = sf
     return sf
+end
+
+function UI:CreateTabbedPage(parent, tabKey, subDefs)
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetAllPoints(parent)
+    holder:Hide()
+
+    local bar = CreateFrame("Frame", nil, holder)
+    bar:SetPoint("TOPLEFT", holder, "TOPLEFT", 10, -8)
+    bar:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -10, -8)
+    bar:SetHeight(30)
+
+    local sep = holder:CreateTexture(nil, "ARTWORK")
+    sep._aioKeep = true
+    sep:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -4)
+    sep:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -4)
+    sep:SetHeight(2)
+    local palInit = AIO.Theme:Get()
+    sep:SetColorTexture(palInit.accent[1], palInit.accent[2], palInit.accent[3], 0.40)
+
+    local subPages = {}
+    local subBtns = {}
+    local activeSub = subDefs[1] and subDefs[1].key
+
+    local function selectSub(key)
+        UI:CloseDropdown()
+        activeSub = key
+        local p = AIO.Theme:Get()
+        for k, sf in pairs(subPages) do
+            sf:SetShown(k == key)
+        end
+        for k, b in pairs(subBtns) do
+            b._aioActive = (k == key)
+            if k == key then
+                AIO.Theme:SetBorderColor(b, p.accent[1], p.accent[2], p.accent[3], 1, true)
+                if b.Text then UI:StyleFont(b.Text, 11, "OUTLINE", "accent") end
+            else
+                AIO.Theme:SetBorderColor(b, p.border[1], p.border[2], p.border[3], 0.70, true)
+                if b.Text then UI:StyleFont(b.Text, 11, "OUTLINE", "text") end
+            end
+        end
+    end
+
+    local count = #subDefs
+    local gap = 5
+    local availW = 540
+    local btnW = math.floor((availW - gap * (count - 1)) / math.max(1, count))
+    for i = 1, count do
+        local def = subDefs[i]
+        local b = self:CreateButton(bar, def.label, btnW, 26, function()
+            selectSub(def.key)
+        end)
+        if b._aioHoverHand then b._aioHoverHand:Hide(); b._aioHoverHand = nil end
+        b._aioTextPadL = 4
+        if b.Text then
+            b.Text:ClearAllPoints()
+            b.Text:SetPoint("LEFT", b, "LEFT", 4, 0)
+            b.Text:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+            b.Text:SetJustifyH("CENTER")
+        end
+        b:SetPoint("LEFT", bar, "LEFT", (i - 1) * (btnW + gap), 0)
+        subBtns[def.key] = b
+
+        local sf = self:MakeScrollPage(holder, tabKey .. "_" .. def.key, 48, tabKey, def.key, def.label)
+        subPages[def.key] = sf
+    end
+
+    holder.SubPages = subPages
+    holder.SelectSubTab = function(_, key)
+        if subPages[key] then selectSub(key) end
+    end
+    self:RegisterRefresh(function()
+        if activeSub then selectSub(activeSub) end
+    end)
+
+    if activeSub then selectSub(activeSub) end
+    return holder
+end
+
+function UI:SetBuildContext(tabKey, subKey, subLabel, sf)
+    currentBuildTab = tabKey
+    currentBuildSubTab = subKey
+    currentBuildSubLabel = subLabel
+    currentBuildSF = sf
 end
 
 function UI:FinalizePage(sf, y)

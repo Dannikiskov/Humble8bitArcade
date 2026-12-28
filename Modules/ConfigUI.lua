@@ -142,24 +142,71 @@ local function buildConfigUI()
     contentArea:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 4)
     AIO.Theme:StylePanel(contentArea, { noShadow = true, borderSize = 2 })
 
-    -- TAB 1: UNIT FRAMES (Streamlined with Dropdowns & Clean Groups!)
-    local p1 = makeScrollPage(contentArea, "UnitFrames")
-    local c1 = p1.Content
-    local y = addSectionHeader(c1, -4, "Texture, Font & Portrait Style", "Quick dropdowns for unit frame bar texture, typography & 8-bit/32x32 portraits.")
-    y = addDropdown(c1, y, "Unit Frame Bar Texture", AIO.Theme.BarTextures,
+    -- TAB 1: UNIT FRAMES (Clean Top Sub-Panes: General | Portraits | Player | Target | Target Auras)
+    local pUF = AIO.UI:CreateTabbedPage(contentArea, "UnitFrames", {
+        { key = "General",     label = "General" },
+        { key = "Portraits",   label = "Portraits" },
+        { key = "Player",      label = "Player" },
+        { key = "Target",      label = "Target" },
+        { key = "TargetAuras", label = "Target Auras" },
+    })
+
+    -- Sub-pane 1.1: General
+    local sfUFGen = pUF.SubPages.General
+    AIO.UI:SetBuildContext("UnitFrames", "General", "General", sfUFGen)
+    local c = sfUFGen.Content
+    local y = addSectionHeader(c, -4, "Texture & Typography", "Bar texture and typography for all H8A unit frames.")
+    y = addDropdown(c, y, "Unit Frame Bar Texture", AIO.Theme.BarTextures,
         function() return AIO.db.general.barTexture or "Bar_Pixel_Tactile" end,
         function(v) AIO.db.general.barTexture = v end)
-    y = addDropdown(c1, y, "Unit Frame Font Mode", AIO.Theme.FontModes,
+    y = addDropdown(c, y, "Unit Frame Font Mode", AIO.Theme.FontModes,
         function() return AIO.db.general.fontMode or "PixelRPG" end,
         function(v) AIO.db.general.fontMode = v end)
-    y = addDropdown(c1, y, "Portrait Style", {
+
+    y = y - 8
+    y = addSectionHeader(c, y, "Bars, Health & Visual Toggles", "Power bar strip, colors, 10-heart container row & combat feedback.")
+    y = addToggle(c, y, "Show Distinct Power Bar Strip", "Adds a beveled power-colored Energy/Rage/Mana/Focus bar below Health.",
+        function() return AIO.db.unitFrames.showPowerBar == true end,
+        function(v) AIO.db.unitFrames.showPowerBar = v end)
+    y = addToggle(c, y, "Class-Colored Health Bars", "Color health bars by class/reaction instead of classic emerald green.",
+        function() return AIO.db.unitFrames.classColorHealth end,
+        function(v) AIO.db.unitFrames.classColorHealth = v end)
+    y = addToggle(c, y, "10-Heart 8-Bit Pixel Heart Row", "Displays 10 pixel hearts beneath Player & Target frames.",
+        function() return AIO.db.unitFrames.showPixelHearts ~= false end,
+        function(v) AIO.db.unitFrames.showPixelHearts = v end)
+    y = addToggle(c, y, "Health Damage Cutaway Trail", "Fighting-game ghost trail showing incoming damage chunks.",
+        function() return AIO.db.unitFrames.damageTrail end,
+        function(v) AIO.db.unitFrames.damageTrail = v end)
+    y = addToggle(c, y, "Low-Health Cinematic Vignette", "Pulses a red edge glow when your health drops below 30%.",
+        function() return AIO.db.unitFrames.showLowHealthVignette end,
+        function(v) AIO.db.unitFrames.showLowHealthVignette = v end)
+
+    y = y - 8
+    y = addSectionHeader(c, y, "Global Scales & Castbar", "Overall scale multipliers for Player/Target, ToT/Focus & default Castbar.")
+    y = addSlider(c, y, "Player & Target Scale", 0.65, 1.50, 0.05,
+        function() return AIO.db.unitFrames.scale end,
+        function(v) AIO.db.unitFrames.scale = v end, "%.2fx")
+    y = addSlider(c, y, "Target-of-Target & Focus Scale", 0.65, 1.50, 0.05,
+        function() return AIO.db.unitFrames.secondaryScale or 1.0 end,
+        function(v) AIO.db.unitFrames.secondaryScale = v end, "%.2fx")
+    y = addSlider(c, y, "Player Castbar Scale", 0.60, 2.00, 0.05,
+        function() return AIO.db.unitFrames.castbarScale or 1.0 end,
+        function(v) AIO.db.unitFrames.castbarScale = v end, "%.2fx")
+    finalizePage(sfUFGen, y)
+
+    -- Sub-pane 1.2: Portraits
+    local sfUFPort = pUF.SubPages.Portraits
+    AIO.UI:SetBuildContext("UnitFrames", "Portraits", "Portraits", sfUFPort)
+    c = sfUFPort.Content
+    y = addSectionHeader(c, -4, "Portrait Style & Pixel Filter", "Choose 8-bit sprite, pixelated 2D, or 3D portraits.")
+    y = addDropdown(c, y, "Portrait Style", {
         { key = "Pixel", label = "8-Bit Sprite" },
         { key = "2D",    label = "2D Pixel Portrait" },
         { key = "3D",    label = "3D Model" },
         { key = "Off",   label = "Off" },
     }, function() return AIO.db.unitFrames.portraitStyle or "Pixel" end,
        function(v) AIO.db.unitFrames.portraitStyle = v end)
-    y = addDropdown(c1, y, "2D Portrait Pixel Filter", {
+    y = addDropdown(c, y, "2D Portrait Pixel Filter", {
         { key = "TruePixel", label = "True Pixel" },
         { key = "GameBoy",   label = "Game Boy" },
         { key = "RetroWash", label = "Sepia 8-Bit" },
@@ -167,7 +214,7 @@ local function buildConfigUI()
         { key = "Clean",     label = "Smooth" },
     }, function() return AIO.db.unitFrames.portrait2DFilter or "TruePixel" end,
        function(v) AIO.db.unitFrames.portrait2DFilter = v end)
-    y = addDropdown(c1, y, "2D Pixel Resolution", {
+    y = addDropdown(c, y, "2D Pixel Resolution", {
         { key = 8,  label = "8x8 (Chunky)" },
         { key = 12, label = "12x12 (Retro)" },
         { key = 16, label = "16x16 (16-Bit)" },
@@ -177,71 +224,86 @@ local function buildConfigUI()
        function(v) AIO.db.unitFrames.portraitPixelRes = v end)
 
     y = y - 8
-    y = addSectionHeader(c1, y, "Portrait Ring & Level Badge", "Medallion ring size, X/Y placement & level badge typography.")
-    y = addSlider(c1, y, "Portrait Circle Ring Size", 0.60, 1.60, 0.05,
+    y = addSectionHeader(c, y, "Portrait Ring & Level Badge", "Medallion ring size, X/Y placement & level badge typography.")
+    y = addSlider(c, y, "Portrait Circle Ring Size", 0.60, 1.60, 0.05,
         function() return AIO.db.unitFrames.portraitRingScale or 1.0 end,
         function(v) AIO.db.unitFrames.portraitRingScale = v end, "%.2fx")
-    y = addSlider(c1, y, "Portrait Ring X Offset (Outward / Inward)", -40, 40, 1,
+    y = addSlider(c, y, "Portrait Ring X Offset (Outward / Inward)", -40, 40, 1,
         function() return AIO.db.unitFrames.portraitRingX or 0 end,
         function(v) AIO.db.unitFrames.portraitRingX = v end, "%d px")
-    y = addSlider(c1, y, "Portrait Ring Y Offset (Up / Down)", -40, 40, 1,
+    y = addSlider(c, y, "Portrait Ring Y Offset (Up / Down)", -40, 40, 1,
         function() return AIO.db.unitFrames.portraitRingY or 0 end,
         function(v) AIO.db.unitFrames.portraitRingY = v end, "%d px")
-    y = addSlider(c1, y, "Level Badge Font Size", 6, 18, 1,
+    y = addSlider(c, y, "Level Badge Font Size", 6, 18, 1,
         function() return AIO.db.unitFrames.levelFontSize or 9 end,
         function(v) AIO.db.unitFrames.levelFontSize = v end, "%d pt")
-    y = addSlider(c1, y, "Level Badge X Offset (Outward / Inward)", -40, 40, 1,
+    y = addSlider(c, y, "Level Badge X Offset (Outward / Inward)", -40, 40, 1,
         function() return AIO.db.unitFrames.levelBadgeX or 0 end,
         function(v) AIO.db.unitFrames.levelBadgeX = v end, "%d px")
-    y = addSlider(c1, y, "Level Badge Y Offset (Up / Down)", -40, 40, 1,
+    y = addSlider(c, y, "Level Badge Y Offset (Up / Down)", -40, 40, 1,
         function() return AIO.db.unitFrames.levelBadgeY or 0 end,
         function(v) AIO.db.unitFrames.levelBadgeY = v end, "%d px")
-    y = addToggle(c1, y, "Classic Round Gold Portrait Medallions", "8-bit gold portrait rings with tucked level badges.",
+    y = addToggle(c, y, "Classic Round Gold Portrait Medallions", "8-bit gold portrait rings with tucked level badges.",
         function() return AIO.db.unitFrames.classicMedallion ~= false end,
         function(v) AIO.db.unitFrames.classicMedallion = v end)
-    y = addToggle(c1, y, "Golden Elite & Silver Rare Pixel Dragons", "Wraps the Target medallion with an 8-bit dragon on Elites, Rares & Bosses.",
+    y = addToggle(c, y, "Golden Elite & Silver Rare Pixel Dragons", "Wraps the Target medallion with an 8-bit dragon on Elites, Rares & Bosses.",
         function() return AIO.db.unitFrames.showEliteDragon ~= false end,
         function(v) AIO.db.unitFrames.showEliteDragon = v end)
+    finalizePage(sfUFPort, y)
 
-    y = y - 10
-    y = addSectionHeader(c1, y, "Player Frame & Combo Points", "Size, typography & Combo Point bar height for your Player frame.")
-    y = addSlider(c1, y, "Player Frame Width", 140, 420, 4,
+    -- Sub-pane 1.3: Player Frame
+    local sfUFPlayer = pUF.SubPages.Player
+    AIO.UI:SetBuildContext("UnitFrames", "Player", "Player", sfUFPlayer)
+    c = sfUFPlayer.Content
+    y = addSectionHeader(c, -4, "Player Frame & Combo Points", "Size, typography & Combo Point bar height for your Player frame.")
+    y = addSlider(c, y, "Player Frame Width", 140, 420, 4,
         function() return AIO.db.unitFrames.player.width end,
         function(v) AIO.db.unitFrames.player.width = v end, "%d px")
-    y = addSlider(c1, y, "Player Frame Height", 24, 84, 2,
+    y = addSlider(c, y, "Player Frame Height", 24, 84, 2,
         function() return AIO.db.unitFrames.player.height end,
         function(v) AIO.db.unitFrames.player.height = v end, "%d px")
-    y = addSlider(c1, y, "Player Frame Font Size", 6, 20, 1,
+    y = addSlider(c, y, "Player Frame Font Size", 6, 20, 1,
         function() return AIO.db.unitFrames.player.fontSize or 12 end,
         function(v) AIO.db.unitFrames.player.fontSize = v end, "%d pt")
-    y = addToggle(c1, y, "Show Combo Points / Class Power Pips", "Displays 8-bit crystal pips above the Player frame.",
+    y = addToggle(c, y, "Show Combo Points / Class Power Pips", "Displays 8-bit crystal pips above the Player frame.",
         function() return AIO.db.unitFrames.player.showClassPower end,
         function(v) AIO.db.unitFrames.player.showClassPower = v end)
-    y = addSlider(c1, y, "Combo Points / Class Power Height", 6, 28, 1,
+    y = addSlider(c, y, "Combo Points / Class Power Height", 6, 28, 1,
         function() return AIO.db.unitFrames.player.classPowerHeight or 10 end,
         function(v) AIO.db.unitFrames.player.classPowerHeight = v end, "%d px")
+    finalizePage(sfUFPlayer, y)
 
-    y = y - 10
-    y = addSectionHeader(c1, y, "Target Frame & Auras", "Size, typography & debuff/buff display for your Target frame.")
-    y = addSlider(c1, y, "Target Frame Width", 140, 420, 4,
+    -- Sub-pane 1.4: Target Frame
+    local sfUFTarget = pUF.SubPages.Target
+    AIO.UI:SetBuildContext("UnitFrames", "Target", "Target", sfUFTarget)
+    c = sfUFTarget.Content
+    y = addSectionHeader(c, -4, "Target Frame", "Dimensions & typography for your Target unit frame.")
+    y = addSlider(c, y, "Target Frame Width", 140, 420, 4,
         function() return AIO.db.unitFrames.target.width end,
         function(v) AIO.db.unitFrames.target.width = v end, "%d px")
-    y = addSlider(c1, y, "Target Frame Height", 24, 84, 2,
+    y = addSlider(c, y, "Target Frame Height", 24, 84, 2,
         function() return AIO.db.unitFrames.target.height end,
         function(v) AIO.db.unitFrames.target.height = v end, "%d px")
-    y = addSlider(c1, y, "Target Frame Font Size", 6, 20, 1,
+    y = addSlider(c, y, "Target Frame Font Size", 6, 20, 1,
         function() return AIO.db.unitFrames.target.fontSize or 12 end,
         function(v) AIO.db.unitFrames.target.fontSize = v end, "%d pt")
-    y = addToggle(c1, y, "Show Target Debuffs & Buffs", "Displays target debuffs & buffs docked to your Target unit frame.",
+    finalizePage(sfUFTarget, y)
+
+    -- Sub-pane 1.5: Target Auras
+    local sfUFAuras = pUF.SubPages.TargetAuras
+    AIO.UI:SetBuildContext("UnitFrames", "TargetAuras", "Target Auras", sfUFAuras)
+    c = sfUFAuras.Content
+    y = addSectionHeader(c, -4, "Target Debuffs & Buffs", "Size, anchor, X/Y offset, icons per row, max rows & combat buff filtering.")
+    y = addToggle(c, y, "Show Target Debuffs & Buffs", "Displays target debuffs & buffs docked to your Target unit frame.",
         function() return AIO.db.unitFrames.target.showAuras ~= false end,
         function(v) AIO.db.unitFrames.target.showAuras = v end)
-    y = addToggle(c1, y, "Show Target Buffs Only Out of Combat", "Hides target buffs while in combat so only debuffs show; shows buffs again out of combat.",
+    y = addToggle(c, y, "Show Target Buffs Only Out of Combat", "Hides target buffs while in combat so only debuffs show; shows buffs again out of combat.",
         function() return AIO.db.unitFrames.target.auraBuffsOutOfCombatOnly == true end,
         function(v) AIO.db.unitFrames.target.auraBuffsOutOfCombatOnly = v end)
-    y = addSlider(c1, y, "Target Aura Icon Size", 14, 44, 1,
+    y = addSlider(c, y, "Target Aura Icon Size", 14, 44, 1,
         function() return AIO.db.unitFrames.target.auraSize or 22 end,
         function(v) AIO.db.unitFrames.target.auraSize = v end, "%d px")
-    y = addDropdown(c1, y, "Target Aura Anchor", {
+    y = addDropdown(c, y, "Target Aura Anchor", {
         { key = "TOPLEFT",     label = "Above Target (Left)" },
         { key = "TOPRIGHT",    label = "Above Target (Right)" },
         { key = "BOTTOMLEFT",  label = "Below Target (Left)" },
@@ -250,54 +312,29 @@ local function buildConfigUI()
         { key = "RIGHT",       label = "Right of Target" },
     }, function() return AIO.db.unitFrames.target.auraAnchor or "TOPLEFT" end,
        function(v) AIO.db.unitFrames.target.auraAnchor = v end)
-    y = addSlider(c1, y, "Target Aura X Offset", -150, 150, 1,
+    y = addSlider(c, y, "Target Aura X Offset", -150, 150, 1,
         function() return AIO.db.unitFrames.target.auraX or 2 end,
         function(v) AIO.db.unitFrames.target.auraX = v end, "%d px")
-    y = addSlider(c1, y, "Target Aura Y Offset", -150, 150, 1,
+    y = addSlider(c, y, "Target Aura Y Offset", -150, 150, 1,
         function() return AIO.db.unitFrames.target.auraY or 8 end,
         function(v) AIO.db.unitFrames.target.auraY = v end, "%d px")
-    y = addSlider(c1, y, "Target Auras Per Row", 1, 12, 1,
+    y = addSlider(c, y, "Target Auras Per Row", 1, 12, 1,
         function() return AIO.db.unitFrames.target.auraPerLine or 6 end,
         function(v) AIO.db.unitFrames.target.auraPerLine = v end, "%d / row")
-    y = addSlider(c1, y, "Target Aura Max Rows", 1, 6, 1,
+    y = addSlider(c, y, "Target Aura Max Rows", 1, 6, 1,
         function() return AIO.db.unitFrames.target.auraMaxLines or 3 end,
         function(v) AIO.db.unitFrames.target.auraMaxLines = v end, "%d rows")
+    finalizePage(sfUFAuras, y)
+    pages.UnitFrames = pUF
 
-    y = y - 10
-    y = addSectionHeader(c1, y, "Bars, Health & Visual Toggles", "Power bar strip, colors, 10-heart container row & combat feedback.")
-    y = addToggle(c1, y, "Show Distinct Power Bar Strip", "Adds a beveled power-colored Energy/Rage/Mana/Focus bar below Health.",
-        function() return AIO.db.unitFrames.showPowerBar == true end,
-        function(v) AIO.db.unitFrames.showPowerBar = v end)
-    y = addToggle(c1, y, "Class-Colored Health Bars", "Color health bars by class/reaction instead of classic emerald green.",
-        function() return AIO.db.unitFrames.classColorHealth end,
-        function(v) AIO.db.unitFrames.classColorHealth = v end)
-    y = addToggle(c1, y, "10-Heart 8-Bit Pixel Heart Row", "Displays 10 pixel hearts beneath Player & Target frames.",
-        function() return AIO.db.unitFrames.showPixelHearts ~= false end,
-        function(v) AIO.db.unitFrames.showPixelHearts = v end)
-    y = addToggle(c1, y, "Health Damage Cutaway Trail", "Fighting-game ghost trail showing incoming damage chunks.",
-        function() return AIO.db.unitFrames.damageTrail end,
-        function(v) AIO.db.unitFrames.damageTrail = v end)
-    y = addToggle(c1, y, "Low-Health Cinematic Vignette", "Pulses a red edge glow when your health drops below 30%.",
-        function() return AIO.db.unitFrames.showLowHealthVignette end,
-        function(v) AIO.db.unitFrames.showLowHealthVignette = v end)
-
-    y = y - 10
-    y = addSectionHeader(c1, y, "Global Scales & Castbar", "Overall scale multipliers for Player/Target, ToT/Focus & default Castbar.")
-    y = addSlider(c1, y, "Player & Target Scale", 0.65, 1.50, 0.05,
-        function() return AIO.db.unitFrames.scale end,
-        function(v) AIO.db.unitFrames.scale = v end, "%.2fx")
-    y = addSlider(c1, y, "Target-of-Target & Focus Scale", 0.65, 1.50, 0.05,
-        function() return AIO.db.unitFrames.secondaryScale or 1.0 end,
-        function(v) AIO.db.unitFrames.secondaryScale = v end, "%.2fx")
-    y = addSlider(c1, y, "Player Castbar Scale", 0.60, 2.00, 0.05,
-        function() return AIO.db.unitFrames.castbarScale or 1.0 end,
-        function(v) AIO.db.unitFrames.castbarScale = v end, "%.2fx")
-    finalizePage(p1, y)
-    pages.UnitFrames = p1
-
-    -- TAB 2: STANDARD-PRESERVING 8-BIT NAMEPLATES
-    local pNP = makeScrollPage(contentArea, "Nameplates")
-    local cNP = pNP.Content
+    -- TAB 2: STANDARD-PRESERVING 8-BIT NAMEPLATES (Top Sub-Panes: General | Visuals & FX)
+    local pNP = AIO.UI:CreateTabbedPage(contentArea, "Nameplates", {
+        { key = "General", label = "General & Scaling" },
+        { key = "Visuals", label = "Pointers, Trail & Castbar" },
+    })
+    local sfNPGen = pNP.SubPages.General
+    AIO.UI:SetBuildContext("Nameplates", "General", "General", sfNPGen)
+    local cNP = sfNPGen.Content
     y = addSectionHeader(cNP, -4, "Core & Scaling", "Skins Blizzard's standard nameplates in 8-bit RPG style while keeping 100% of native buffs, debuffs, quest icons & castbars intact.")
     y = addToggle(cNP, y, "Enable 8-Bit Nameplate Styling", "Toggle ON for 8-bit borders, elite dragons, combat FX & pointers; toggle OFF anytime to restore vanilla nameplates.",
         function() return AIO.db.nameplates.enabled == true end,
@@ -311,9 +348,12 @@ local function buildConfigUI()
     y = addSlider(cNP, y, "Active Target Nameplate Scale", 1.00, 1.50, 0.05,
         function() return AIO.db.nameplates.selectedScale or 1.15 end,
         function(v) AIO.db.nameplates.selectedScale = v end, "%.2fx")
+    finalizePage(sfNPGen, y)
 
-    y = y - 8
-    y = addSectionHeader(cNP, y, "Pointers, Trail & Castbar", "Active target indicators, damage trail & castbar skinning.")
+    local sfNPVis = pNP.SubPages.Visuals
+    AIO.UI:SetBuildContext("Nameplates", "Visuals", "Visuals", sfNPVis)
+    cNP = sfNPVis.Content
+    y = addSectionHeader(cNP, -4, "Pointers, Trail & Castbar", "Active target indicators, damage trail & castbar skinning.")
     y = addToggle(cNP, y, "Active Target 8-Bit Pointing Gauntlet & Arrow", "Bobs an 8-bit RPG cursor hand on the left and pixel arrow on the right of your target's nameplate.",
         function() return AIO.db.nameplates.targetArrows ~= false end,
         function(v) AIO.db.nameplates.targetArrows = v end)
@@ -326,19 +366,25 @@ local function buildConfigUI()
     y = addToggle(cNP, y, "8-Bit Castbar Skin on Nameplates", "Applies 8-bit pixel border, bar texture & pixel font to native nameplate castbars.",
         function() return AIO.db.nameplates.skinCastbar ~= false end,
         function(v) AIO.db.nameplates.skinCastbar = v end)
-    finalizePage(pNP, y)
+    finalizePage(sfNPVis, y)
     pages.Nameplates = pNP
 
-    -- TAB 3: DAMAGE NUMBERS
-    local pDmg = makeScrollPage(contentArea, "CombatText")
-    local cDmg = pDmg.Content
+    -- TAB 3: DAMAGE NUMBERS (Top Sub-Panes: Arcade Mode | World Numbers | Banners & Feed)
+    local pDmg = AIO.UI:CreateTabbedPage(contentArea, "CombatText", {
+        { key = "Arcade",  label = "Arcade Mode" },
+        { key = "World",   label = "World Numbers" },
+        { key = "Banners", label = "Banners & Feed" },
+    })
+    local sfDmgArc = pDmg.SubPages.Arcade
+    AIO.UI:SetBuildContext("CombatText", "Arcade", "Arcade Mode", sfDmgArc)
+    local cDmg = sfDmgArc.Content
     y = addSectionHeader(cDmg, -4, "Arcade Minigame & Class Mode", "Left = Dmg on you, Right = Dmg on them + Arcade Combo Rank (C -> SS) & High Scores.")
     local _, locClass, isRogue, _, specInfo = AIO:GetArcadeClassInfo()
     local specLabel = specInfo and specInfo.spec or "General"
     local specSum = specInfo and specInfo.summary or "Pace, Blitz & Crowd Modifiers"
     local modeLine = isRogue
-        and ("Active Class: |cFFFFF468" .. locClass .. "|r â€” |cFF44FF88FULL v1 SUPPORT|r (" .. specSum .. ")")
-        or ("Active Class: |cFF66D9FF" .. locClass .. " (" .. specLabel .. ")|r â€” |cFFFFB84DBETA|r (" .. specSum .. ")")
+        and ("Active Class: |cFFFFF468" .. locClass .. "|r - |cFF44FF88FULL v1 SUPPORT|r (" .. specSum .. ")")
+        or ("Active Class: |cFF66D9FF" .. locClass .. " (" .. specLabel .. ")|r - |cFFFFB84DBETA|r (" .. specSum .. ")")
     local modeFS = cDmg:CreateFontString(nil, "OVERLAY")
     modeFS:SetPoint("TOPLEFT", cDmg, "TOPLEFT", 6, y)
     modeFS:SetWidth(500)
@@ -366,8 +412,12 @@ local function buildConfigUI()
     end)
     testRaceBtn:SetPoint("TOPLEFT", cDmg, "TOPLEFT", 6, y)
     y = y - 38
+    finalizePage(sfDmgArc, y)
 
-    y = addSectionHeader(cDmg, y, "World Floating Text & Filters", "Preset motion & visibility for world combat numbers.")
+    local sfDmgWorld = pDmg.SubPages.World
+    AIO.UI:SetBuildContext("CombatText", "World", "World Numbers", sfDmgWorld)
+    cDmg = sfDmgWorld.Content
+    y = addSectionHeader(cDmg, -4, "World Floating Text & Filters", "Preset motion & visibility for world combat numbers.")
     y = addDropdown(cDmg, y, "Combat Text Motion Preset", {
         { key = "CrispPop",       label = "Crisp Vertical Pop" },
         { key = "ArcadeFountain", label = "Arcade Fountain" },
@@ -390,9 +440,12 @@ local function buildConfigUI()
     y = addToggle(cDmg, y, "Show Healing Numbers", "Show outgoing healing numbers.",
         function() return AIO.db.combatText.showHealing ~= false end,
         function(v) AIO.db.combatText.showHealing = v end)
+    finalizePage(sfDmgWorld, y)
 
-    y = y - 8
-    y = addSectionHeader(cDmg, y, "Banners, Feed & Alerts", "Combat start/victory banners, personal event feed & low-resource warnings.")
+    local sfDmgBan = pDmg.SubPages.Banners
+    AIO.UI:SetBuildContext("CombatText", "Banners", "Banners & Feed", sfDmgBan)
+    cDmg = sfDmgBan.Content
+    y = addSectionHeader(cDmg, -4, "Banners, Feed & Alerts", "Combat start/victory banners, personal event feed & low-resource warnings.")
     y = addToggle(cDmg, y, "Show Personal Event Feed", "Stepped 8-bit scrolling feed for crits, dodges, parries & incoming hits.",
         function() return AIO.db.combatText.showEventFeed ~= false end,
         function(v) AIO.db.combatText.showEventFeed = v end)
@@ -402,7 +455,7 @@ local function buildConfigUI()
     y = addToggle(cDmg, y, "Show Low Health / Resource Alerts", "Alert when health or resource drops critically low.",
         function() return AIO.db.combatText.showLowResourceAlerts ~= false end,
         function(v) AIO.db.combatText.showLowResourceAlerts = v end)
-    finalizePage(pDmg, y)
+    finalizePage(sfDmgBan, y)
     pages.CombatText = pDmg
 
     -- TAB 3: PERSISTENT MOB INDEX & ARCADE HIGH SCORES
@@ -643,9 +696,14 @@ local function buildConfigUI()
     AIO:RegisterCallback("SCOREBOARD_UPDATED", rebuildScoreRows)
     pages.Scores = pSc
 
-    -- TAB 4: 8-BIT STYLE & FX (Streamlined with Dropdowns & Clean Groups!)
-    local p2 = makeScrollPage(contentArea, "StyleFX")
-    local c2 = p2.Content
+    -- TAB 5: 8-BIT STYLE & FX (Top Sub-Panes: Typography | Combat FX)
+    local p2 = AIO.UI:CreateTabbedPage(contentArea, "StyleFX", {
+        { key = "Typography", label = "Textures & Typography" },
+        { key = "CombatFX",   label = "Combat & Visual FX" },
+    })
+    local sfStyleTyp = p2.SubPages.Typography
+    AIO.UI:SetBuildContext("StyleFX", "Typography", "Typography", sfStyleTyp)
+    local c2 = sfStyleTyp.Content
     y = addSectionHeader(c2, -4, "8-Bit Textures & Typography", "Applies strictly to Humble 8Bit Arcade HUD (never overrides Blizzard global fonts).")
     y = addDropdown(c2, y, "Health Bar Pixel Texture", AIO.Theme.BarTextures,
         function() return AIO.db.general.barTexture or "Bar_Pixel_Tactile" end,
@@ -659,9 +717,12 @@ local function buildConfigUI()
     y = addToggle(c2, y, "Crisp Monochrome Pixel Edges", "Disables anti-aliasing for sharp NES/SNES pixel letters.",
         function() return AIO.db.general.monochromeFont ~= false end,
         function(v) AIO.db.general.monochromeFont = v end)
+    finalizePage(sfStyleTyp, y)
 
-    y = y - 8
-    y = addSectionHeader(c2, y, "Combat & Visual FX", "Pick a quick FX preset from the dropdown or fine-tune individual effects below.")
+    local sfStyleFX = p2.SubPages.CombatFX
+    AIO.UI:SetBuildContext("StyleFX", "CombatFX", "Combat FX", sfStyleFX)
+    c2 = sfStyleFX.Content
+    y = addSectionHeader(c2, -4, "Combat & Visual FX", "Pick a quick FX preset from the dropdown or fine-tune individual effects below.")
     y = addDropdown(c2, y, "FX Quick Preset", {
         { key = "Full",    label = "Full Arcade FX (All On)" },
         { key = "Tactile", label = "Clean Tactile (Flash + Blink)" },
@@ -704,7 +765,7 @@ local function buildConfigUI()
     y = addToggle(c2, y, "Blinking Active-Target Border", "2-color classic RPG selection blink around your Target frame.",
         function() return AIO.db.fx.targetBlink ~= false end,
         function(v) AIO.db.fx.targetBlink = v end)
-    finalizePage(p2, y)
+    finalizePage(sfStyleFX, y)
     pages.StyleFX = p2
 
     -- TAB 3: PROFILES
@@ -786,8 +847,9 @@ local function buildConfigUI()
                 AIO.Theme:StylePanel(row, { alt = true, noShadow = true, noSheen = true, borderSize = 1 })
                 row.TabTag = row:CreateFontString(nil, "OVERLAY")
                 row.TabTag:SetPoint("LEFT", row, "LEFT", 8, 0)
-                row.TabTag:SetWidth(118)
+                row.TabTag:SetWidth(175)
                 row.TabTag:SetJustifyH("LEFT")
+                row.TabTag:SetWordWrap(false)
                 styleUIFont(row.TabTag, 9, "OUTLINE", "accent")
                 row.Title = row:CreateFontString(nil, "OVERLAY")
                 row.Title:SetPoint("LEFT", row.TabTag, "RIGHT", 6, 0)
@@ -803,6 +865,10 @@ local function buildConfigUI()
                 sBox:SetText("")
                 sBox:ClearFocus()
                 selectTab(item.tab)
+                local pg = pages[item.tab]
+                if item.subTab and pg and pg.SelectSubTab then
+                    pg:SelectSubTab(item.subTab)
+                end
                 if item.sf and item.sf.SetVerticalScroll then
                     local maxSc = math.max(0, (item.sf.Content:GetHeight() or 500) - (item.sf:GetHeight() or 460))
                     local targetY = math.max(0, math.min(maxSc, item.y - 40))
