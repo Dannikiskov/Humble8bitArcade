@@ -89,10 +89,17 @@ function CB:ApplyPreset(key)
     AIO:Print("Damage Numbers preset applied: |cFFFFFFFF" .. pr.label .. "|r")
 end
 
+local function getBannerTextYOffset()
+    if AIO.Theme and AIO.Theme.FontDisplay == AIO.Theme.FontPaths.Arcade8Bit then
+        return -3
+    end
+    return -1
+end
+
 local function buildBanner()
     if bannerFrame then return bannerFrame end
     bannerFrame = CreateFrame("Frame", "H8ACombatBanner", UIParent)
-    bannerFrame:SetSize(300, 34)
+    bannerFrame:SetSize(300, 36)
     bannerFrame:SetFrameStrata("HIGH")
     AIO.Theme:StylePanel(bannerFrame, { accentRim = true, alpha = 0.88 })
     bannerFrame._aioCustomBorder = true
@@ -104,8 +111,18 @@ local function buildBanner()
     icon:SetTexture(AIO.Theme:Media("Icon_Combat"))
     bannerFrame.Icon = icon
 
+    local iconR = bannerFrame:CreateTexture(nil, "OVERLAY")
+    iconR._aioKeep = true
+    iconR:SetSize(18, 18)
+    iconR:SetPoint("RIGHT", bannerFrame, "RIGHT", -14, 0)
+    iconR:SetTexture(AIO.Theme:Media("Icon_Combat"))
+    iconR:SetTexCoord(1, 0, 0, 1)
+    bannerFrame.IconRight = iconR
+
     local txt = bannerFrame:CreateFontString(nil, "OVERLAY")
-    txt:SetPoint("CENTER", bannerFrame, "CENTER", 8, 0)
+    txt:SetPoint("CENTER", bannerFrame, "CENTER", 0, getBannerTextYOffset())
+    txt:SetJustifyH("CENTER")
+    txt:SetJustifyV("MIDDLE")
     AIO.Theme:StyleDisplayFont(txt, 17, "OUTLINE")
     bannerFrame.Text = txt
 
@@ -139,12 +156,18 @@ end
 function CB:ShowBanner(text, r, g, b, isLevelUp)
     if not (AIO.db and AIO.db.combatText and AIO.db.combatText.showCombatBanners) then return end
     local bf = buildBanner()
+    bf.Text:ClearAllPoints()
+    bf.Text:SetPoint("CENTER", bf, "CENTER", 0, getBannerTextYOffset())
     bf.Text:SetTextColor(r, g, b, 1)
     bf.Icon:SetVertexColor(r, g, b, 1)
+    if bf.IconRight then bf.IconRight:SetVertexColor(r, g, b, 1) end
     AIO.Theme:SetBorderColor(bf, r, g, b, 1.0, true)
     bf.Anim:Stop()
     bf:SetAlpha(1)
     bf:Show()
+    bf.Text:SetText(text)
+    local textW = bf.Text:GetStringWidth() or 0
+    bf:SetWidth(math.max(280, math.floor(textW + 84)))
     bf.Anim:Play()
     if AIO.FX then
         AIO.FX:MenuPop(bf)
@@ -152,8 +175,6 @@ function CB:ShowBanner(text, r, g, b, isLevelUp)
         if isLevelUp then
             AIO.FX:TriggerLevelUpFanfare(bf)
         end
-    else
-        bf.Text:SetText(text)
     end
 end
 
