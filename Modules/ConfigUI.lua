@@ -542,7 +542,7 @@ local function buildConfigUI()
     local rankColors = AIO.RANK_COLORS
     local qualColors = AIO.QUALITY_COLORS
     local function fmtScore(n) return AIO:FormatScore(n) end
-    local function fmtCopper(c) return AIO:FormatCopperShort(c) end
+    local function fmtCopper(copper) return AIO:FormatCopperShort(copper) end
 
     rebuildScoreRows = function()
         local p = AIO.Theme:Get()
