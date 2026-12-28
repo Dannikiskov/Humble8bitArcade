@@ -311,13 +311,16 @@ function NP:StylePlate(plate, unit)
         updateTargetHighlight(uf, unit)
     end
 
-    -- 2. Name Font: crisp 8-bit pixel font preserving Blizzard's native layout & colors
+    -- 2. Name Font: crisp 8-bit pixel font (supports tiny sizes down to 4pt!)
     if nameFS and nameFS.GetFont and nameFS.SetFont then
         if not uf._h8aOrigNameFont then
             local ok, p, sz, fl = pcall(nameFS.GetFont, nameFS)
             if ok and p and sz then uf._h8aOrigNameFont = { p, sz, fl or "" } end
         end
-        AIO.Theme:StyleFont(nameFS, db.fontSize or 11, "OUTLINE")
+        local wantSz = math.max(4, tonumber(db.fontSize) or 11)
+        local fontPath = AIO.Theme.Font or AIO.Theme.FontPaths.PixelRPG
+        local mono = (AIO.Theme:GetFontMode() ~= "Classic") and (AIO.db and AIO.db.general and AIO.db.general.monochromeFont == true)
+        pcall(nameFS.SetFont, nameFS, fontPath, wantSz, mono and "MONOCHROME, OUTLINE" or "OUTLINE")
     end
 
     -- 3. Castbar: optional 8-bit pixel bar texture + 2px border + pixel font (preserving Blizzard's native shield, icon & timer!)
@@ -334,7 +337,10 @@ function NP:StylePlate(plate, unit)
                     local ok, fp, fsz, ffl = pcall(cbTxt.GetFont, cbTxt)
                     if ok and fp and fsz then uf._h8aOrigCastFont = { fp, fsz, ffl or "" } end
                 end
-                AIO.Theme:StyleFont(cbTxt, math.max(8, (db.fontSize or 11) - 1), "OUTLINE")
+                local cbSz = math.max(4, (tonumber(db.fontSize) or 11) - 1)
+                local fontPath = AIO.Theme.Font or AIO.Theme.FontPaths.PixelRPG
+                local mono = (AIO.Theme:GetFontMode() ~= "Classic") and (AIO.db and AIO.db.general and AIO.db.general.monochromeFont == true)
+                pcall(cbTxt.SetFont, cbTxt, fontPath, cbSz, mono and "MONOCHROME, OUTLINE" or "OUTLINE")
             end
         else
             if uf._h8aOrigCastTex then pcall(cb.SetStatusBarTexture, cb, uf._h8aOrigCastTex) end

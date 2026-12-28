@@ -648,7 +648,7 @@ local function buildConfigUI()
     y = addToggle(cNP, y, "Enable 8-Bit Nameplate Styling", "Toggle ON for 8-bit borders, elite dragons, combat FX & pointers; toggle OFF anytime to restore vanilla nameplates.",
         function() return AIO.db.nameplates.enabled == true end,
         function(v) AIO.db.nameplates.enabled = v end)
-    y = addSlider(cNP, y, "Nameplate Name Font Size", 8, 18, 1,
+    y = addSlider(cNP, y, "Nameplate Name Font Size", 4, 18, 1,
         function() return AIO.db.nameplates.fontSize or 11 end,
         function(v) AIO.db.nameplates.fontSize = v end, "%d pt")
     y = addSlider(cNP, y, "Nameplate Global Scale", 0.65, 1.60, 0.05,

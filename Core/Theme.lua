@@ -190,6 +190,9 @@ Theme.BarTextures = {
 Theme.FontModes = {
     { key = "PixelRPG",   label = "8-Bit Pixel RPG" },
     { key = "ArcadeBold", label = "Bold Arcade 8x8" },
+    { key = "Silkscreen", label = "Micro Pixel HUD (Silkscreen)" },
+    { key = "Jersey10",   label = "16-Bit Action RPG (Jersey 10)" },
+    { key = "VT323",      label = "CRT Arcade Terminal (VT323)" },
     { key = "Classic",    label = "Classic Smooth" },
 }
 
@@ -201,6 +204,9 @@ local ORIG_NP_FONT = NAMEPLATE_FONT or ORIG_STD_FONT
 Theme.FontPaths = {
     PixelRPG   = AIO.MediaPath .. "PixelRPG.ttf",
     Arcade8Bit = AIO.MediaPath .. "Arcade8Bit.ttf",
+    Silkscreen = AIO.MediaPath .. "Silkscreen.ttf",
+    Jersey10   = AIO.MediaPath .. "Jersey10.ttf",
+    VT323      = AIO.MediaPath .. "VT323.ttf",
     Classic    = ORIG_STD_FONT,
 }
 
@@ -264,6 +270,24 @@ function Theme:ResolveFonts()
         self.FontMono = self.FontPaths.Arcade8Bit
         self.BodySizeMult = 0.76
         self.DisplaySizeMult = 0.78
+    elseif mode == "Silkscreen" then
+        self.Font = self.FontPaths.Silkscreen
+        self.FontDisplay = self.FontPaths.Silkscreen
+        self.FontMono = self.FontPaths.Silkscreen
+        self.BodySizeMult = 0.84
+        self.DisplaySizeMult = 0.86
+    elseif mode == "Jersey10" then
+        self.Font = self.FontPaths.Jersey10
+        self.FontDisplay = self.FontPaths.Jersey10
+        self.FontMono = self.FontPaths.Jersey10
+        self.BodySizeMult = 1.05
+        self.DisplaySizeMult = 1.05
+    elseif mode == "VT323" then
+        self.Font = self.FontPaths.VT323
+        self.FontDisplay = self.FontPaths.VT323
+        self.FontMono = self.FontPaths.VT323
+        self.BodySizeMult = 1.10
+        self.DisplaySizeMult = 1.08
     else
         self.Font = self.FontPaths.PixelRPG
         self.FontDisplay = self.FontPaths.Arcade8Bit
