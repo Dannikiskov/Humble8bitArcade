@@ -6,6 +6,23 @@ AIO.Scoring = Scoring
 
 Scoring.Classes = {}
 
+-- Universal CC & Interrupt spells that award INTERRUPT x1.1 when used on a casting target!
+Scoring.InterruptSpells = {
+    ["kick"] = true, ["gouge"] = true, ["blind"] = true, ["cheap shot"] = true, ["kidney shot"] = true, ["sap"] = true,
+    ["pummel"] = true, ["shield bash"] = true, ["intimidating shout"] = true, ["concussion blow"] = true, ["charge"] = true, ["intercept"] = true,
+    ["hammer of justice"] = true, ["repentance"] = true,
+    ["counterspell"] = true, ["polymorph"] = true,
+    ["earth shock"] = true,
+    ["silence"] = true, ["psychic scream"] = true,
+    ["fear"] = true, ["death coil"] = true, ["howl of terror"] = true, ["spell lock"] = true, ["seduction"] = true,
+    ["scatter shot"] = true, ["intimidation"] = true, ["freezing trap"] = true, ["wyvern sting"] = true,
+    ["bash"] = true, ["feral charge"] = true, ["pounce"] = true, ["hibernate"] = true, ["war stomp"] = true,
+}
+
+function Scoring:IsInterruptOrCC(spellNameLower)
+    return spellNameLower and self.InterruptSpells[spellNameLower] == true
+end
+
 function Scoring:RegisterClass(classFile, def)
     if not classFile or type(def) ~= "table" then return end
     def.classFile = classFile

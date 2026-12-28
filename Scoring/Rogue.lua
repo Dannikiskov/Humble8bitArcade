@@ -72,19 +72,8 @@ AIO.Scoring:RegisterClass("ROGUE", {
     OnFightCreated = function(_, fight, now, api)
         if inStealthWindow(now) then
             fight.stealthOpener = true
-            fight._poppedTags = fight._poppedTags or {}
-            if not fight._poppedTags.STEALTH and api and api.PopMod then
-                fight._poppedTags.STEALTH = true
-                api.PopMod("+STEALTH x1.1!", 0.78, 0.46, 1.00)
-            end
+            AIO.Scoring:GrantBonus(fight, 1.10, "STEALTH", api, { 0.78, 0.46, 1.00 })
         end
-    end,
-
-    GetFightModifier = function(_, fight)
-        if fight and fight.stealthOpener then
-            return 1.10, "STEALTH"
-        end
-        return 1.0, nil
     end,
 
     OnSpellCast = function(_, fight, sName, now, api)
@@ -92,11 +81,7 @@ AIO.Scoring:RegisterClass("ROGUE", {
             lastStealthExitTime = now
             if fight and not fight.stealthOpener then
                 fight.stealthOpener = true
-                fight._poppedTags = fight._poppedTags or {}
-                if not fight._poppedTags.STEALTH and api.PopMod then
-                    fight._poppedTags.STEALTH = true
-                    api.PopMod("+STEALTH x1.1!", 0.78, 0.46, 1.00)
-                end
+                AIO.Scoring:GrantBonus(fight, 1.10, "STEALTH", api, { 0.78, 0.46, 1.00 })
             end
         end
 

@@ -1581,6 +1581,54 @@ function CT:Init()
         AIO.Scoring:InitActiveClass(scoringAPI)
     end
 
+    -- Track whether Target is casting/channeling so CC or Interrupting a cast awards INTERRUPT x1.1!
+    local targetCastingActive = false
+    local targetCastGraceUntil = 0
+
+    local function isTargetCurrentlyCasting(now)
+        if targetCastingActive or now <= targetCastGraceUntil then return true end
+        if UnitCastingInfo then
+            local ok, n = pcall(UnitCastingInfo, "target")
+            if ok and n ~= nil then return true end
+        end
+        if UnitChannelInfo then
+            local ok, n = pcall(UnitChannelInfo, "target")
+            if ok and n ~= nil then return true end
+        end
+        return false
+    end
+
+    AIO:RegisterEvent("UNIT_SPELLCAST_START", function(_, u)
+        if u == "target" then targetCastingActive = true; targetCastGraceUntil = GetTime() + 10.0 end
+    end)
+    AIO:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START", function(_, u)
+        if u == "target" then targetCastingActive = true; targetCastGraceUntil = GetTime() + 10.0 end
+    end)
+    AIO:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED", function(_, u)
+        if u == "target" then targetCastingActive = false; targetCastGraceUntil = GetTime() + 0.80 end
+    end)
+    AIO:RegisterEvent("UNIT_SPELLCAST_STOP", function(_, u)
+        if u == "target" then targetCastingActive = false; targetCastGraceUntil = GetTime() + 0.55 end
+    end)
+    AIO:RegisterEvent("UNIT_SPELLCAST_FAILED", function(_, u)
+        if u == "target" then targetCastingActive = false; targetCastGraceUntil = GetTime() + 0.55 end
+    end)
+    AIO:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", function(_, u)
+        if u == "target" then targetCastingActive = false; targetCastGraceUntil = GetTime() + 0.55 end
+    end)
+    AIO:RegisterEvent("PLAYER_TARGET_CHANGED", function()
+        targetCastingActive = false
+        targetCastGraceUntil = 0
+        if UnitCastingInfo then
+            local ok, n = pcall(UnitCastingInfo, "target")
+            if ok and n ~= nil then targetCastingActive = true; targetCastGraceUntil = GetTime() + 10.0 end
+        end
+        if (not targetCastingActive) and UnitChannelInfo then
+            local ok, n = pcall(UnitChannelInfo, "target")
+            if ok and n ~= nil then targetCastingActive = true; targetCastGraceUntil = GetTime() + 10.0 end
+        end
+    end)
+
     -- Delegate spell-driven combat juice & scoring cleanly to Scoring/<Class>.lua!
     AIO:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
         if unit ~= "player" or not AIO.db.combatText.enabled then return end
@@ -1590,6 +1638,15 @@ function CT:Init()
         local now = GetTime()
         local key, tName = getCurrentTargetKeyAndName()
         local fight = key and getOrCreateFight(key, tName, now) or (comboState.activeKey and activeFights[comboState.activeKey])
+
+        -- Universal INTERRUPT x1.1 modifier when using ANY CC or Interrupt while target is casting!
+        if fight and AIO.Scoring:IsInterruptOrCC(sName) and isTargetCurrentlyCasting(now) then
+            targetCastingActive = false
+            targetCastGraceUntil = 0
+            AIO.Scoring:GrantBonus(fight, 1.10, "INTERRUPT", scoringAPI, { 0.28, 0.96, 1.00 })
+            addComboScore(2.0, true, 0.25, 250)
+        end
+
         AIO.Scoring:OnSpellCast(fight, sName, now, scoringAPI)
     end)
 end
