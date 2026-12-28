@@ -217,11 +217,20 @@ local function computeLiveScoreAndMod(fight, now)
     return score, totalMod, blitzMult, blitzTag, cleanMult, cleanTag, rankMult, classMult, classTag
 end
 
+local function isValidHostileTarget()
+    if AIO.Readable(UnitExists("target")) ~= true then return false end
+    if AIO.Readable(UnitIsDeadOrGhost("target")) == true then return false end
+    if AIO.Readable(UnitIsUnit("target", "player")) == true then return false end
+    if UnitCanAttack and AIO.Readable(UnitCanAttack("player", "target")) ~= true then return false end
+    return true
+end
+
 local function getOrCreateFight(key, name, now)
     if not key then return nil end
     local tNow = now or GetTime()
     local f = activeFights[key]
     if not f then
+        if not isValidHostileTarget() then return nil end
         f = {
             key = key,
             name = name or key,
@@ -1634,10 +1643,15 @@ function CT:Init()
         if unit ~= "player" or not AIO.db.combatText.enabled then return end
         local sName = getSpellNameSafe(spellID)
         if not sName or not AIO.Scoring then return end
+        if sName == "stealth" or sName == "prowl" then return end
 
         local now = GetTime()
+        local inCombat = (AIO.Readable(UnitAffectingCombat("player")) == true)
         local key, tName = getCurrentTargetKeyAndName()
-        local fight = key and getOrCreateFight(key, tName, now) or (comboState.activeKey and activeFights[comboState.activeKey])
+        local fight = (key and activeFights[key]) or (comboState.activeKey and activeFights[comboState.activeKey])
+        if (not fight) and key and (inCombat or sName == "cheap shot" or sName == "ambush" or sName == "garrote" or sName == "sap" or sName == "ravage" or sName == "pounce") then
+            fight = getOrCreateFight(key, tName, now)
+        end
 
         -- Universal INTERRUPT x1.1 modifier when using ANY CC or Interrupt while target is casting!
         local didInterrupt = false
