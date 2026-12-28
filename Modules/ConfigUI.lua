@@ -232,9 +232,33 @@ local function buildConfigUI()
     y = addSlider(c1, y, "Target Frame Font Size", 6, 20, 1,
         function() return AIO.db.unitFrames.target.fontSize or 12 end,
         function(v) AIO.db.unitFrames.target.fontSize = v end, "%d pt")
-    y = addToggle(c1, y, "Show Target Debuffs & Buffs Above Target", "Displays your debuffs first, then other debuffs & buffs directly over Target.",
-        function() return AIO.db.unitFrames.target.showAuras end,
+    y = addToggle(c1, y, "Show Target Debuffs & Buffs", "Displays target debuffs & buffs docked to your Target unit frame.",
+        function() return AIO.db.unitFrames.target.showAuras ~= false end,
         function(v) AIO.db.unitFrames.target.showAuras = v end)
+    y = addSlider(c1, y, "Target Aura Icon Size", 14, 44, 1,
+        function() return AIO.db.unitFrames.target.auraSize or 22 end,
+        function(v) AIO.db.unitFrames.target.auraSize = v end, "%d px")
+    y = addDropdown(c1, y, "Target Aura Anchor", {
+        { key = "TOPLEFT",     label = "Above Target (Left)" },
+        { key = "TOPRIGHT",    label = "Above Target (Right)" },
+        { key = "BOTTOMLEFT",  label = "Below Target (Left)" },
+        { key = "BOTTOMRIGHT", label = "Below Target (Right)" },
+        { key = "LEFT",        label = "Left of Target" },
+        { key = "RIGHT",       label = "Right of Target" },
+    }, function() return AIO.db.unitFrames.target.auraAnchor or "TOPLEFT" end,
+       function(v) AIO.db.unitFrames.target.auraAnchor = v end)
+    y = addSlider(c1, y, "Target Aura X Offset", -150, 150, 1,
+        function() return AIO.db.unitFrames.target.auraX or 2 end,
+        function(v) AIO.db.unitFrames.target.auraX = v end, "%d px")
+    y = addSlider(c1, y, "Target Aura Y Offset", -150, 150, 1,
+        function() return AIO.db.unitFrames.target.auraY or 8 end,
+        function(v) AIO.db.unitFrames.target.auraY = v end, "%d px")
+    y = addSlider(c1, y, "Target Auras Per Row", 1, 12, 1,
+        function() return AIO.db.unitFrames.target.auraPerLine or 6 end,
+        function(v) AIO.db.unitFrames.target.auraPerLine = v end, "%d / row")
+    y = addSlider(c1, y, "Target Aura Max Rows", 1, 6, 1,
+        function() return AIO.db.unitFrames.target.auraMaxLines or 3 end,
+        function(v) AIO.db.unitFrames.target.auraMaxLines = v end, "%d rows")
 
     y = y - 10
     y = addSectionHeader(c1, y, "Bars, Health & Visual Toggles", "Power bar strip, colors, 10-heart container row & combat feedback.")

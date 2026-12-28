@@ -54,7 +54,10 @@ AIO.Defaults = {
         levelBadgeX = 0,
         levelBadgeY = 0,
         player = { width = 258, height = 52, powerHeight = 13, fontSize = 12, classPowerHeight = 10, showClassPower = true },
-        target = { width = 258, height = 52, powerHeight = 13, fontSize = 12, showAuras = true },
+        target = {
+            width = 258, height = 52, powerHeight = 13, fontSize = 12, showAuras = true,
+            auraSize = 22, auraAnchor = "TOPLEFT", auraX = 2, auraY = 8, auraPerLine = 6, auraMaxLines = 3,
+        },
         targettarget = { enabled = true, width = 142, height = 30 },
         focus = { enabled = true, width = 196, height = 38 },
     },

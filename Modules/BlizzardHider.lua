@@ -26,16 +26,50 @@ function BH:HasNativeTargetAuras()
     return getTargetAuraContainer() ~= nil
 end
 
-function BH:SyncTargetAuras()
+local AURA_ANCHOR_MAP = {
+    TOPLEFT     = { myPt = "BOTTOMLEFT",  relPt = "TOPLEFT",     mirrorV = true  },
+    TOPRIGHT    = { myPt = "BOTTOMRIGHT", relPt = "TOPRIGHT",    mirrorV = true  },
+    BOTTOMLEFT  = { myPt = "TOPLEFT",     relPt = "BOTTOMLEFT",  mirrorV = false },
+    BOTTOMRIGHT = { myPt = "TOPRIGHT",    relPt = "BOTTOMRIGHT", mirrorV = false },
+    LEFT        = { myPt = "TOPRIGHT",    relPt = "TOPLEFT",     mirrorV = false },
+    RIGHT       = { myPt = "TOPLEFT",     relPt = "TOPRIGHT",    mirrorV = false },
+}
+
+local function applyTargetAuraLayout(ac, tdb)
+    local iconSize = math.max(12, math.min(48, tonumber(tdb.auraSize) or 22))
+    local smallSize = math.max(12, iconSize - 2)
+    local perLine = math.max(1, math.min(12, math.floor(tonumber(tdb.auraPerLine) or 6)))
+    local maxLines = math.max(1, math.min(6, math.floor(tonumber(tdb.auraMaxLines) or 3)))
+    local spacing = 4
+    local lineWidth = perLine * iconSize + math.max(0, perLine - 1) * spacing + 1
+    local maxTotal = perLine * maxLines
+    local anchorSpec = AURA_ANCHOR_MAP[tdb.auraAnchor or "TOPLEFT"] or AURA_ANCHOR_MAP.TOPLEFT
+
+    if ac.SetLargeAuraSize then pcall(ac.SetLargeAuraSize, ac, iconSize) end
+    if ac.SetSmallAuraSize then pcall(ac.SetSmallAuraSize, ac, smallSize) end
+    if ac.SetFlowLayoutSpacing then pcall(ac.SetFlowLayoutSpacing, ac, spacing, spacing) end
+    if ac.SetNumConstrainedFlowLayoutLines then pcall(ac.SetNumConstrainedFlowLayoutLines, ac, 0) end
+    if ac.SetConstrainedFlowLayoutLineSize then pcall(ac.SetConstrainedFlowLayoutLineSize, ac, lineWidth) end
+    if ac.SetFlowLayoutMaximumLineSize then pcall(ac.SetFlowLayoutMaximumLineSize, ac, lineWidth) end
+    if ac.SetFlowLayoutMirroredVertically then pcall(ac.SetFlowLayoutMirroredVertically, ac, anchorSpec.mirrorV) end
+    if ac.SetMaxDebuffs then pcall(ac.SetMaxDebuffs, ac, maxTotal) end
+    if ac.SetMaxBuffs then pcall(ac.SetMaxBuffs, ac, maxTotal) end
+    if ac.SetMaxAuras then pcall(ac.SetMaxAuras, ac, maxTotal) end
+    if ac.SetMaximumFlowLayoutLines then pcall(ac.SetMaximumFlowLayoutLines, ac, maxLines) end
+    return anchorSpec
+end
+
+function BH:SyncTargetAuras(forceReflow)
     local ac = getTargetAuraContainer()
     if not ac then return end
     if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
 
     local uf = AIO:GetModule("UnitFrames")
     local targetFrame = uf and uf.Frames and uf.Frames.target
+    local tdb = AIO.db and AIO.db.unitFrames and AIO.db.unitFrames.target
     local want = self:HasNativeTargetAuras()
-        and AIO.db.unitFrames.target
-        and AIO.db.unitFrames.target.showAuras ~= false
+        and tdb
+        and tdb.showAuras ~= false
         and targetFrame ~= nil
 
     if want then
@@ -47,16 +81,28 @@ function BH:SyncTargetAuras()
         if ac.SetAlpha then pcall(ac.SetAlpha, ac, 1) end
         if ac.SetScale then pcall(ac.SetScale, ac, (targetFrame:GetScale() or 1)) end
         if ac.SetFrameStrata then pcall(ac.SetFrameStrata, ac, "MEDIUM") end
+
         auraAnchorLock = true
+        local anchorSpec = applyTargetAuraLayout(ac, tdb)
+        local ox = tonumber(tdb.auraX) or 2
+        local oy = tonumber(tdb.auraY) or 8
         pcall(ac.ClearAllPoints, ac)
-        pcall(ac.SetPoint, ac, "BOTTOMLEFT", targetFrame, "TOPLEFT", 2, 8)
+        pcall(ac.SetPoint, ac, anchorSpec.myPt, targetFrame, anchorSpec.relPt, ox, oy)
+        if forceReflow then
+            if ac.MarkDirty then pcall(ac.MarkDirty, ac) end
+            if ac.Layout then pcall(ac.Layout, ac) end
+            if not InCombatLockdown() and _G.TargetFrame and _G.TargetFrame.UpdateAuras then
+                pcall(_G.TargetFrame.UpdateAuras, _G.TargetFrame)
+            end
+        end
         auraAnchorLock = false
     else
         if ac.SetIgnoreParentAlpha then pcall(ac.SetIgnoreParentAlpha, ac, false) end
         if ac.SetIgnoreParentScale then pcall(ac.SetIgnoreParentScale, ac, false) end
-        if not InCombatLockdown() and _G.TargetFrame and _G.TargetFrame.AnchorAuraContainer then
+        if not InCombatLockdown() and _G.TargetFrame then
             auraAnchorLock = true
-            pcall(_G.TargetFrame.AnchorAuraContainer, _G.TargetFrame)
+            if _G.TargetFrame.ConfigureAuraContainer then pcall(_G.TargetFrame.ConfigureAuraContainer, _G.TargetFrame) end
+            if _G.TargetFrame.AnchorAuraContainer then pcall(_G.TargetFrame.AnchorAuraContainer, _G.TargetFrame) end
             auraAnchorLock = false
         end
     end
@@ -69,8 +115,9 @@ local function hookTargetAuraContainer()
     auraContainerHooked = true
     local function onAnchor()
         if auraAnchorLock then return end
-        BH:SyncTargetAuras()
+        BH:SyncTargetAuras(false)
     end
+    if tf.ConfigureAuraContainer then hooksecurefunc(tf, "ConfigureAuraContainer", onAnchor) end
     if tf.AnchorAuraContainer then hooksecurefunc(tf, "AnchorAuraContainer", onAnchor) end
     if tf.UpdateAuraContainerAnchors then hooksecurefunc(tf, "UpdateAuraContainerAnchors", onAnchor) end
     if tf.UpdateAuras then hooksecurefunc(tf, "UpdateAuras", onAnchor) end
@@ -183,7 +230,7 @@ function BH:Init()
     preserveAllCastbars()
     C_Timer.After(0.5, function()
         preserveAllCastbars()
-        BH:SyncTargetAuras()
+        BH:SyncTargetAuras(true)
     end)
     if EventRegistry and EventRegistry.RegisterCallback then
         pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Enter", function()
@@ -191,12 +238,18 @@ function BH:Init()
             if ac then
                 if ac.SetIgnoreParentAlpha then pcall(ac.SetIgnoreParentAlpha, ac, false) end
                 if ac.SetIgnoreParentScale then pcall(ac.SetIgnoreParentScale, ac, false) end
+                if not InCombatLockdown() and _G.TargetFrame then
+                    auraAnchorLock = true
+                    if _G.TargetFrame.ConfigureAuraContainer then pcall(_G.TargetFrame.ConfigureAuraContainer, _G.TargetFrame) end
+                    if _G.TargetFrame.AnchorAuraContainer then pcall(_G.TargetFrame.AnchorAuraContainer, _G.TargetFrame) end
+                    auraAnchorLock = false
+                end
             end
         end)
         pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Exit", function()
             C_Timer.After(0.1, function()
                 preserveAllCastbars()
-                BH:SyncTargetAuras()
+                BH:SyncTargetAuras(true)
             end)
         end)
     end
@@ -213,5 +266,5 @@ function BH:Refresh()
             end
         end)
     end
-    self:SyncTargetAuras()
+    self:SyncTargetAuras(true)
 end
