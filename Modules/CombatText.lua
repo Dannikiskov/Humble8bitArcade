@@ -1640,14 +1640,20 @@ function CT:Init()
         local fight = key and getOrCreateFight(key, tName, now) or (comboState.activeKey and activeFights[comboState.activeKey])
 
         -- Universal INTERRUPT x1.1 modifier when using ANY CC or Interrupt while target is casting!
-        if fight and AIO.Scoring:IsInterruptOrCC(sName) and isTargetCurrentlyCasting(now) then
+        local didInterrupt = false
+        if AIO.Scoring:IsInterruptOrCC(sName) and isTargetCurrentlyCasting(now) then
+            didInterrupt = true
             targetCastingActive = false
             targetCastGraceUntil = 0
-            AIO.Scoring:GrantBonus(fight, 1.10, "INTERRUPT", scoringAPI, { 0.28, 0.96, 1.00 })
-            addComboScore(2.0, true, 0.25, 250)
+            if fight then
+                AIO.Scoring:GrantBonus(fight, 1.10, "INTERRUPT", scoringAPI, { 0.28, 0.96, 1.00 })
+                addComboScore(2.0, true, 0.25, 250)
+            end
         end
 
+        scoringAPI.DidInterruptCast = didInterrupt
         AIO.Scoring:OnSpellCast(fight, sName, now, scoringAPI)
+        scoringAPI.DidInterruptCast = false
     end)
 end
 

@@ -34,7 +34,7 @@ local ROGUE_CC_FREEZE = {
     ["gouge"]       = { dur = 4.5, label = "* GOUGE FREEZE! *" },
     ["cheap shot"]  = { dur = 4.0, label = "* STUN FREEZE! *" },
     ["kidney shot"] = { dur = 2.0, perCP = 1.0, label = "* KIDNEY FREEZE! *" },
-    ["kick"]        = { dur = 3.0, label = "* KICK FREEZE! *" },
+    ["kick"]        = { dur = 3.0, label = "* KICK FREEZE! *", requiresInterrupt = true },
     ["distract"]    = { dur = 3.5, label = "* FREEZE! *" },
 }
 
@@ -87,13 +87,18 @@ AIO.Scoring:RegisterClass("ROGUE", {
 
         local ccInfo = ROGUE_CC_FREEZE[sName]
         if ccInfo then
+            if ccInfo.requiresInterrupt and not (api and api.DidInterruptCast) then
+                return false
+            end
             local dur = ccInfo.dur or 4.0
             if ccInfo.perCP then
                 local usedCP = api.ConsumeCP()
                 dur = dur + usedCP * ccInfo.perCP
             end
             api.TriggerCCFreeze(dur, ccInfo.label, 150)
-            api.PopMod("+CC FREEZE!", 0.28, 0.92, 1.00)
+            if not ccInfo.requiresInterrupt then
+                api.PopMod("+CC FREEZE!", 0.28, 0.92, 1.00)
+            end
             return true
         end
 
