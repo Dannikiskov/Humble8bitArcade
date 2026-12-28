@@ -682,6 +682,47 @@ local function buildUnitFrame(unit, cfgKey, opts)
     AIO.Theme:StylePanel(frame, { accentRim = (unit == "player" or unit == "target"), borderSize = 2 })
     frame._aioCustomBorder = (unit == "player" or unit == "target")
 
+    frame.menu = function(self)
+        local u = self.unit
+        if not u or AIO.Readable(UnitExists(u)) ~= true then return end
+        local which
+        if u == "player" then
+            which = "SELF"
+        elseif u == "focus" then
+            which = "FOCUS"
+        elseif AIO.Readable(UnitIsUnit(u, "player")) == true then
+            which = "SELF"
+        elseif AIO.Readable(UnitIsPlayer(u)) == true then
+            if UnitInParty and AIO.Readable(UnitInParty(u)) == true then
+                which = "PARTY"
+            elseif UnitInRaid and AIO.Readable(UnitInRaid(u)) then
+                which = "RAID_PLAYER"
+            else
+                which = "PLAYER"
+            end
+        elseif u == "target" then
+            which = "TARGET"
+        else
+            which = "TARGET"
+        end
+        if UnitPopup_OpenMenu then
+            local contextData = {
+                unit = u,
+                name = AIO.Readable(UnitName(u)),
+                fromPlayerFrame = (u == "player"),
+                fromTargetFrame = (u == "target"),
+            }
+            pcall(UnitPopup_OpenMenu, which, contextData)
+        elseif ToggleDropDownMenu then
+            local dd = (u == "player" and _G.PlayerFrameDropDown)
+                or (u == "target" and _G.TargetFrameDropDown)
+                or (u == "focus" and _G.FocusFrameDropDown)
+            if dd then
+                pcall(ToggleDropDownMenu, 1, nil, dd, "cursor", 0, 0)
+            end
+        end
+    end
+
     AIO:DeferOutOfCombat("uf_sec_" .. cfgKey, function()
         frame:SetAttribute("unit", unit)
         frame:SetAttribute("*type1", "target")
