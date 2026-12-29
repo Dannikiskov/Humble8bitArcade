@@ -197,7 +197,6 @@ Theme.FontModes = {
 }
 
 local ORIG_STD_FONT = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-local ORIG_DMG_FONT = DAMAGE_TEXT_FONT or ORIG_STD_FONT
 
 Theme.FontPaths = {
     PixelRPG   = AIO.MediaPath .. "PixelRPG.ttf",
@@ -282,14 +281,10 @@ local function computeFontFlags(rawFlags, isDisplay)
 end
 
 function Theme:ApplyGlobalFonts()
-    -- Standalone Unit Frames + Damage Numbers fork: resolve our own 8-bit fonts + floating damage font only.
-    -- NEVER modify Blizzard's Spellbook, Chat, Quest, or UI fonts!
+    -- Standalone addon: resolve our own 8-bit fonts for H8A frames & damage lanes only.
+    -- NEVER overwrite Blizzard global fonts (STANDARD_TEXT_FONT / DAMAGE_TEXT_FONT), because
+    -- WoW caches global world-text font overrides for the entire client session even after disabling!
     self:ResolveFonts()
-    if AIO.db and AIO.db.combatText and AIO.db.combatText.enabled ~= false then
-        _G.DAMAGE_TEXT_FONT = self.FontDisplay
-    else
-        _G.DAMAGE_TEXT_FONT = ORIG_DMG_FONT
-    end
 end
 
 local crtOverlayFrame
