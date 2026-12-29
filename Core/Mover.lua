@@ -161,7 +161,16 @@ local function createControlBar()
     controlBar:SetClampedToScreen(true)
     controlBar:RegisterForDrag("LeftButton")
     controlBar:SetScript("OnDragStart", controlBar.StartMoving)
-    controlBar:SetScript("OnDragStop", controlBar.StopMovingOrSizing)
+    controlBar:SetScript("OnDragStop", function(selfBar)
+        selfBar:StopMovingOrSizing()
+        local cx, cy = selfBar:GetCenter()
+        local ux, uy = UIParent:GetCenter()
+        if cx and cy and ux and uy and AIO.db then
+            AIO.db.movers = AIO.db.movers or {}
+            local storeKey = Mover.InEditMode and "_editModeBar" or "_moverBar"
+            AIO.db.movers[storeKey] = { "CENTER", "CENTER", math.floor((cx - ux) + 0.5), math.floor((cy - uy) + 0.5) }
+        end
+    end)
     AIO.Theme:StylePanel(controlBar, { accentRim = true, accentBorder = true })
 
     local title = controlBar:CreateFontString(nil, "OVERLAY")
@@ -262,8 +271,16 @@ end
 local function configureControlBarMode(fromEditMode)
     local bar = createControlBar()
     bar:ClearAllPoints()
-    if fromEditMode then
+    local storeKey = fromEditMode and "_editModeBar" or "_moverBar"
+    local saved = AIO.db and AIO.db.movers and AIO.db.movers[storeKey]
+    if type(saved) == "table" and saved[1] then
+        bar:SetPoint(saved[1], UIParent, saved[2] or "CENTER", saved[3] or 0, saved[4] or 0)
+    elseif fromEditMode then
         bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 26)
+    else
+        bar:SetPoint("TOP", UIParent, "TOP", 0, -48)
+    end
+    if fromEditMode then
         bar.Title:SetText("H8A Frames (Native Edit Mode)")
         bar.Info:SetText("Drag gold H8A frames | Shift snaps | Arrow keys nudge | Right-click resets")
         if bar.Btn1 and bar.Btn1.Text then bar.Btn1.Text:SetText("Revert H8A") end
@@ -271,7 +288,6 @@ local function configureControlBarMode(fromEditMode)
         if bar.Btn3 and bar.Btn3.Text then bar.Btn3.Text:SetText("Reset All") end
         if bar.Btn4 and bar.Btn4.Text then bar.Btn4.Text:SetText("H8A Options") end
     else
-        bar:SetPoint("TOP", UIParent, "TOP", 0, -48)
         bar.Title:SetText("Humble8Bit HUD Mover")
         bar.Info:SetText("Drag frames | Shift+Drag snaps to grid | Right-click resets | ESC locks")
         if bar.Btn1 and bar.Btn1.Text then bar.Btn1.Text:SetText("Lock & Save") end
