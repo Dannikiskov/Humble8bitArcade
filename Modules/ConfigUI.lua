@@ -449,7 +449,7 @@ local function buildConfigUI()
     y = addToggle(cDmg, y, "Show Personal Event Feed", "Stepped 8-bit scrolling feed for crits, dodges, parries & incoming hits.",
         function() return AIO.db.combatText.showEventFeed ~= false end,
         function(v) AIO.db.combatText.showEventFeed = v end)
-    y = addToggle(cDmg, y, "Show Combat Start / End Banners", "Classic RPG '>> BATTLE START! <<' and '>> VICTORY! <<' banners.",
+    y = addToggle(cDmg, y, "Show Combat Start / End Banners", "Classic RPG '>> COMBAT! <<', '>> VICTORY! <<', '>> DRAW <<' & '>> DEFEAT! <<' banners.",
         function() return AIO.db.combatText.showCombatBanners ~= false end,
         function(v) AIO.db.combatText.showCombatBanners = v end)
     y = addToggle(cDmg, y, "Show Low Health / Resource Alerts", "Alert when health or resource drops critically low.",

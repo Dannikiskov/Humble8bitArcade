@@ -51,6 +51,10 @@ local TRACK_TOP = -6
 
 local activeFights = {} -- Per-mob GUID combat table so tab-swapping never wipes a mob's score/timer!
 local combatKills = 0   -- Kills chained in the current combat pull for Multi-K.O. bonus!
+local combatXPGained = false
+local playerDiedInCombat = false
+local lastEndBannerTime = 0
+local lastEndBannerType = nil -- "defeat" | "victory" | "draw"
 
 local function getCurrentTargetKeyAndName()
     local name = AIO.Readable(UnitName("target"))
@@ -854,9 +858,33 @@ function CT:Init()
     AIO:RegisterEvent("PLAYER_REGEN_DISABLED", function()
         if not AIO.db.combatText.enabled then return end
         resetRaceState()
-        local p = AIO.Theme:Get()
-        local msg = (AIO.db.general.rpHeraldry ~= false) and ">> BATTLE START! <<" or "ENTERING COMBAT"
-        CT:ShowBanner(msg, p.danger[1], p.danger[2], p.danger[3])
+        combatXPGained = false
+        playerDiedInCombat = false
+        lastEndBannerTime = 0
+        lastEndBannerType = nil
+        local msg = (AIO.db.general.rpHeraldry ~= false) and ">> COMBAT! <<" or "COMBAT"
+        CT:ShowBanner(msg, 1.00, 0.86, 0.22)
+    end)
+    AIO:RegisterEvent("PLAYER_XP_UPDATE", function(_, unit)
+        if unit and unit ~= "player" then return end
+        if AIO.Readable(UnitAffectingCombat("player")) == true then
+            combatXPGained = true
+        elseif (GetTime() - lastEndBannerTime) < 0.35 and lastEndBannerType == "draw" then
+            lastEndBannerType = "victory"
+            local p = AIO.Theme:Get()
+            local rp = (AIO.db.general.rpHeraldry ~= false)
+            CT:ShowBanner(rp and ">> VICTORY! <<" or "VICTORY", p.success[1], p.success[2], p.success[3])
+        end
+    end)
+    AIO:RegisterEvent("PLAYER_DEAD", function()
+        if not AIO.db.combatText.enabled then return end
+        playerDiedInCombat = true
+        if (GetTime() - lastEndBannerTime) < 1.2 and lastEndBannerType ~= "defeat" then
+            lastEndBannerType = "defeat"
+            local p = AIO.Theme:Get()
+            local msg = (AIO.db.general.rpHeraldry ~= false) and ">> DEFEAT! <<" or "DEFEAT"
+            CT:ShowBanner(msg, p.danger[1], p.danger[2], p.danger[3])
+        end
     end)
     AIO:RegisterEvent("PLAYER_TARGET_CHANGED", function()
         if not AIO.db.combatText.enabled then return end
@@ -873,11 +901,17 @@ function CT:Init()
     end)
     AIO:RegisterEvent("PLAYER_REGEN_ENABLED", function()
         if not AIO.db.combatText.enabled then return end
-        local playerAlive = (AIO.Readable(UnitIsDeadOrGhost("player")) ~= true)
+        local playerDead = playerDiedInCombat or (AIO.Readable(UnitIsDeadOrGhost("player")) == true)
+        local playerAlive = not playerDead
         local targetExists = (AIO.Readable(UnitExists("target")) == true)
         local targetDied = targetExists and (AIO.Readable(UnitIsDeadOrGhost("target")) == true)
-        finalizeEnemyScore(playerAlive and (targetDied or not targetExists), true)
-        finalizeAllRemainingFights(playerAlive)
+        local wonFight = playerAlive and (combatKills > 0 or targetDied or combatXPGained)
+
+        if wonFight then
+            finalizeEnemyScore(true, true)
+            finalizeAllRemainingFights(true)
+        end
+
         local keepTally = GetTime() < (comboState.tallyUntil or 0)
         hideComboRank(keepTally)
         for i = #raceDrops, 1, -1 do
@@ -893,8 +927,20 @@ function CT:Init()
         if raceTickerFrame then raceTickerFrame:SetScript("OnUpdate", nil) end
 
         local p = AIO.Theme:Get()
-        local msg = (AIO.db.general.rpHeraldry ~= false) and ">> VICTORY! <<" or "LEAVING COMBAT"
-        CT:ShowBanner(msg, p.success[1], p.success[2], p.success[3])
+        local rp = (AIO.db.general.rpHeraldry ~= false)
+        lastEndBannerTime = GetTime()
+        if playerDead then
+            lastEndBannerType = "defeat"
+            CT:ShowBanner(rp and ">> DEFEAT! <<" or "DEFEAT", p.danger[1], p.danger[2], p.danger[3])
+        elseif wonFight then
+            lastEndBannerType = "victory"
+            CT:ShowBanner(rp and ">> VICTORY! <<" or "VICTORY", p.success[1], p.success[2], p.success[3])
+        else
+            lastEndBannerType = "draw"
+            CT:ShowBanner(rp and ">> DRAW <<" or "DRAW", 0.70, 0.72, 0.76)
+        end
+        combatXPGained = false
+        playerDiedInCombat = false
     end)
 
     AIO:RegisterEvent("UNIT_HEALTH", function(_, unit)
