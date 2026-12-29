@@ -71,6 +71,13 @@ local function countActiveEnemies()
     return math.max(1, n)
 end
 
+local function hasUnrecordedFight()
+    for _, f in pairs(activeFights) do
+        if not f.recorded then return true end
+    end
+    return false
+end
+
 local function getCombatPullMobNames()
     local names = {}
     for _, f in pairs(activeFights) do
@@ -113,7 +120,8 @@ local function getBlitzMultiplier(elapsed)
 end
 
 local function computeLiveScoreAndMod(fight, now)
-    local elapsed = (fight and fight.startTime and fight.startTime > 0) and math.max(0.1, now - fight.startTime) or 2.0
+    local refTime = (fight and fight.endTime) or now
+    local elapsed = (fight and fight.startTime and fight.startTime > 0) and math.max(0.1, refTime - fight.startTime) or 2.0
     local rawPts = (fight and fight.rawPoints) or comboState.rawPoints or 0
     local paceBase = (rawPts / math.max(2.0, elapsed)) * 10
 
@@ -168,6 +176,8 @@ local function getOrCreateFight(key, name, now)
             rawPoints = 0,
             score = 0,
             startTime = tNow,
+            lastHitTime = tNow,
+            endTime = nil,
             hitsTaken = 0,
             peakRankIdx = math.max(1, comboState.rankIdx or 0),
             recorded = false,
@@ -433,6 +443,20 @@ local function updateArcadePrompt(now)
     end
 end
 
+local function pauseLiveComboHUD()
+    comboState.heat = 0
+    comboState.rankIdx = 0
+    if raceRight then
+        if raceRight.GradeText then raceRight.GradeText:Hide() end
+        if raceRight.SubText then raceRight.SubText:Hide() end
+        if raceRight.ScoreText then raceRight.ScoreText:Hide() end
+        if raceRight.ModPopText then raceRight.ModPopText:Hide() end
+        if raceRight.FuseBg then raceRight.FuseBg:Hide() end
+        if raceRight.FuseFill then raceRight.FuseFill:Hide() end
+        if raceRight.PromptText then raceRight.PromptText:Hide() end
+    end
+end
+
 local function finalizeFightEntry(fight, isKill, forceRecap)
     if isTestingRace or not fight or fight.recorded or (fight.rawPoints or 0) <= 0 then return end
     local name = fight.name
@@ -440,6 +464,13 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     fight.recorded = true
 
     local now = GetTime()
+    -- Lock score & duration to the killing-blow timestamp so server combat-drop delay never decays score!
+    local endTime = now
+    if isKill and fight.lastHitTime and fight.lastHitTime >= (fight.startTime or 0) and (now - fight.lastHitTime) <= 2.5 then
+        endTime = fight.lastHitTime
+    end
+    fight.endTime = endTime
+
     local pullMobs = getCombatPullMobNames()
     local totalFoes = math.max(#pullMobs, combatKills + (isKill and 1 or 0))
     local isMulti = (totalFoes >= 2)
@@ -448,8 +479,8 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
 
     local peakIdx = math.max(1, fight.peakRankIdx or comboState.rankIdx or 1)
     local peakRank = COMBO_RANKS[peakIdx] and COMBO_RANKS[peakIdx].grade or "C"
-    local dur = (fight.startTime and fight.startTime > 0) and (now - fight.startTime) or nil
-    local finalScore, totalMod, blitzMult, blitzTag, cleanMult, cleanTag, rankMult, classMult, classTag = computeLiveScoreAndMod(fight, now)
+    local dur = (fight.startTime and fight.startTime > 0) and math.max(0.1, endTime - fight.startTime) or nil
+    local finalScore, totalMod, blitzMult, blitzTag, cleanMult, cleanTag, rankMult, classMult, classTag = computeLiveScoreAndMod(fight, endTime)
     local paceBase = math.floor(((fight.rawPoints or 0) / math.max(2.0, dur or 2.0)) * 10 + 0.5)
     local multiBonus, multiTag = 0, nil
     if isKill then
@@ -479,6 +510,10 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     if isKill then
         AIO.LastKilledEnemyName = name
         AIO.LastKilledWasMulti = isMulti
+    end
+    if isKill and not hasUnrecordedFight() then
+        -- Last tracked enemy just died: freeze & hide live decay HUD immediately instead of waiting for PLAYER_REGEN_ENABLED!
+        pauseLiveComboHUD()
     end
     if isKill or forceRecap then
         showStageClearTally(name, finalScore, peakRank, paceLine, modLine, multiTag or (not isKill and "* COMBAT RECAP *" or nil), prevBest, isKill and isNewRecord)
@@ -629,6 +664,7 @@ local function addComboScore(pts, isFinisherBonus, tierBump, baseScorePts)
     if fight then
         fight.rawPoints = (fight.rawPoints or 0) + baseAward
         fight.hits = fight.hits + 1
+        fight.lastHitTime = now
         if newIdx > (fight.peakRankIdx or 0) then fight.peakRankIdx = newIdx end
         local sc, mod = computeLiveScoreAndMod(fight, now)
         fight.score = sc
@@ -943,12 +979,14 @@ function CT:Init()
         playerDiedInCombat = false
     end)
 
-    AIO:RegisterEvent("UNIT_HEALTH", function(_, unit)
+    local function checkTargetDeath(unit)
         if unit ~= "target" or not AIO.db.combatText.enabled then return end
         if AIO.Readable(UnitIsDeadOrGhost("target")) == true then
             finalizeEnemyScore(true)
         end
-    end)
+    end
+    AIO:RegisterEvent("UNIT_HEALTH", function(_, unit) checkTargetDeath(unit) end)
+    AIO:RegisterEvent("UNIT_FLAGS", function(_, unit) checkTargetDeath(unit) end)
 
     -- Secret-safe 8-Bit Floating Numbers + Arcade Combo Feed (LEFT = DMG ON ME | RIGHT = DMG ON THEM!)
     AIO:RegisterEvent("UNIT_COMBAT", function(_, unit, action, flags, amount)
