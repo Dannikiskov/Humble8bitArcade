@@ -315,6 +315,21 @@ function AIO:SoftHideGlobals(names, hideVisualsOnly)
     end
 end
 
+if EventRegistry and EventRegistry.RegisterCallback then
+    pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Exit", function()
+        C_Timer.After(0.05, function()
+            if _G.EditModeManagerFrame and _G.EditModeManagerFrame:IsShown() then return end
+            for frame in pairs(softHiddenFrames) do
+                if frame and frame.SetAlpha then
+                    suppressAlphaHook[frame] = true
+                    pcall(frame.SetAlpha, frame, 0)
+                    suppressAlphaHook[frame] = nil
+                end
+            end
+        end)
+    end)
+end
+
 function AIO:StripTextures(frame, kill, preserveSet)
     if not frame or not frame.GetNumRegions then return end
     for i = 1, frame:GetNumRegions() do

@@ -7,11 +7,35 @@ Mover.Frames = {}
 Mover.Order = {}
 Mover.LockedFrames = {}
 Mover.Unlocked = false
+Mover.InEditMode = false
 Mover.GridSize = 16
 Mover.Selected = nil
 
 local gridFrame
 local controlBar
+local editModeHooked = false
+local editModeSnapshot = nil
+
+local function copyMoversTable(src)
+    local dst = {}
+    if type(src) ~= "table" then return dst end
+    for k, v in pairs(src) do
+        if type(v) == "table" then
+            dst[k] = { v[1], v[2], v[3], v[4] }
+        end
+    end
+    return dst
+end
+
+local function getSnapStep()
+    if Mover.InEditMode and EditModeManagerFrame and EditModeManagerFrame.GetGridSpacing then
+        local ok, sp = pcall(EditModeManagerFrame.GetGridSpacing, EditModeManagerFrame)
+        if ok and type(sp) == "number" and sp >= 8 and sp <= 128 then
+            return sp
+        end
+    end
+    return Mover.GridSize
+end
 
 local function getScaleRatio(frame)
     local uiScale = (UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 1
@@ -102,9 +126,11 @@ local function createControlBar()
     controlBar = CreateFrame("Frame", "Humble8BitMoverControl", UIParent)
     controlBar:SetSize(470, 80)
     controlBar:SetPoint("TOP", UIParent, "TOP", 0, -48)
-    controlBar:SetFrameStrata("FULLSCREEN_DIALOG")
+    controlBar:SetFrameStrata("DIALOG")
+    controlBar:SetFrameLevel(80)
     controlBar:EnableMouse(true)
     controlBar:SetMovable(true)
+    controlBar:SetClampedToScreen(true)
     controlBar:RegisterForDrag("LeftButton")
     controlBar:SetScript("OnDragStart", controlBar.StartMoving)
     controlBar:SetScript("OnDragStop", controlBar.StopMovingOrSizing)
@@ -114,6 +140,7 @@ local function createControlBar()
     title:SetPoint("TOPLEFT", controlBar, "TOPLEFT", 14, -10)
     AIO.Theme:StyleFont(title, 13, "OUTLINE", "accent")
     title:SetText("Humble8Bit HUD Mover")
+    controlBar.Title = title
 
     local info = controlBar:CreateFontString(nil, "OVERLAY")
     info:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
@@ -121,27 +148,43 @@ local function createControlBar()
     info:SetText("Drag frames | Shift+Drag snaps to grid | Right-click resets | ESC locks")
     controlBar.Info = info
 
-    local lockBtn = AIO.Theme:CreateButton(controlBar, "Lock & Save", 110, 24, function()
-        Mover:Lock()
+    local btn1 = AIO.Theme:CreateButton(controlBar, "Lock & Save", 110, 24, function()
+        if Mover.InEditMode then
+            Mover:RevertEditMode()
+        else
+            Mover:Lock()
+        end
     end)
-    lockBtn:SetPoint("BOTTOMLEFT", controlBar, "BOTTOMLEFT", 14, 10)
+    btn1:SetPoint("BOTTOMLEFT", controlBar, "BOTTOMLEFT", 14, 10)
+    controlBar.Btn1 = btn1
 
-    local gridBtn = AIO.Theme:CreateButton(controlBar, "Toggle Grid", 100, 24, function()
-        if gridFrame then gridFrame:SetShown(not gridFrame:IsShown()) end
+    local btn2 = AIO.Theme:CreateButton(controlBar, "Toggle Grid", 104, 24, function()
+        if Mover.InEditMode then
+            if Mover.Selected then
+                Mover:ResetOne(Mover.Selected)
+            else
+                AIO:Print("Click an H8A frame first to reset it.")
+            end
+        else
+            if gridFrame then gridFrame:SetShown(not gridFrame:IsShown()) end
+        end
     end)
-    gridBtn:SetPoint("LEFT", lockBtn, "RIGHT", 8, 0)
+    btn2:SetPoint("LEFT", btn1, "RIGHT", 8, 0)
+    controlBar.Btn2 = btn2
 
-    local resetBtn = AIO.Theme:CreateButton(controlBar, "Reset All", 95, 24, function()
+    local btn3 = AIO.Theme:CreateButton(controlBar, "Reset All", 95, 24, function()
         Mover:ResetAll()
     end)
-    resetBtn:SetPoint("LEFT", gridBtn, "RIGHT", 8, 0)
+    btn3:SetPoint("LEFT", btn2, "RIGHT", 8, 0)
+    controlBar.Btn3 = btn3
 
-    local cfgBtn = AIO.Theme:CreateButton(controlBar, "Settings", 95, 24, function()
-        Mover:Lock()
+    local btn4 = AIO.Theme:CreateButton(controlBar, "Settings", 95, 24, function()
+        if not Mover.InEditMode then Mover:Lock() end
         local cfg = AIO:GetModule("ConfigUI")
         if cfg and cfg.Open then cfg:Open() end
     end)
-    cfgBtn:SetPoint("LEFT", resetBtn, "RIGHT", 8, 0)
+    btn4:SetPoint("LEFT", btn3, "RIGHT", 8, 0)
+    controlBar.Btn4 = btn4
 
     controlBar:EnableKeyboard(true)
     if not InCombatLockdown() then controlBar:SetPropagateKeyboardInput(true) end
@@ -150,7 +193,12 @@ local function createControlBar()
             if not InCombatLockdown() then self:SetPropagateKeyboardInput(true) end
             return
         end
+        -- In native Edit Mode, let Blizzard's EditModeManagerFrame handle ESCAPE!
         if key == "ESCAPE" then
+            if Mover.InEditMode then
+                if not InCombatLockdown() then self:SetPropagateKeyboardInput(true) end
+                return
+            end
             if not InCombatLockdown() then self:SetPropagateKeyboardInput(false) end
             Mover:Lock()
             return
@@ -177,13 +225,76 @@ local function createControlBar()
     return controlBar
 end
 
+local function configureControlBarMode(fromEditMode)
+    local bar = createControlBar()
+    bar:ClearAllPoints()
+    if fromEditMode then
+        bar:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 26)
+        bar.Title:SetText("H8A Frames (Native Edit Mode)")
+        bar.Info:SetText("Drag gold H8A frames | Shift snaps | Arrow keys nudge | Right-click resets")
+        if bar.Btn1 and bar.Btn1.Text then bar.Btn1.Text:SetText("Revert H8A") end
+        if bar.Btn2 and bar.Btn2.Text then bar.Btn2.Text:SetText("Reset Sel.") end
+        if bar.Btn3 and bar.Btn3.Text then bar.Btn3.Text:SetText("Reset All") end
+        if bar.Btn4 and bar.Btn4.Text then bar.Btn4.Text:SetText("H8A Options") end
+    else
+        bar:SetPoint("TOP", UIParent, "TOP", 0, -48)
+        bar.Title:SetText("Humble8Bit HUD Mover")
+        bar.Info:SetText("Drag frames | Shift+Drag snaps to grid | Right-click resets | ESC locks")
+        if bar.Btn1 and bar.Btn1.Text then bar.Btn1.Text:SetText("Lock & Save") end
+        if bar.Btn2 and bar.Btn2.Text then bar.Btn2.Text:SetText("Toggle Grid") end
+        if bar.Btn3 and bar.Btn3.Text then bar.Btn3.Text:SetText("Reset All") end
+        if bar.Btn4 and bar.Btn4.Text then bar.Btn4.Text:SetText("Settings") end
+    end
+    return bar
+end
+
+function Mover:RevertEditMode()
+    if not editModeSnapshot or not AIO.db then return end
+    AIO.db.movers = copyMoversTable(editModeSnapshot)
+    self:ApplyAll()
+    if self.Selected then self:Select(self.Selected) end
+    AIO:Print("Reverted H8A frame positions to before Edit Mode.")
+end
+
+local function enterNativeEditMode()
+    if Mover.InEditMode or InCombatLockdown() then return end
+    editModeSnapshot = copyMoversTable(AIO.db and AIO.db.movers)
+    Mover:Unlock(true)
+end
+
+local function exitNativeEditMode()
+    if not Mover.InEditMode then return end
+    Mover:Lock(true)
+    editModeSnapshot = nil
+end
+
 function Mover:Init()
     AIO:RegisterEvent("PLAYER_REGEN_DISABLED", function()
         if self.Unlocked then
-            self:Lock()
+            self:Lock(true)
             AIO:Print("HUD Mover auto-locked for combat.")
         end
     end)
+
+    -- Native Blizzard Edit Mode Integration (zero taint: observes EditMode events without mutating Blizzard frames!)
+    if not editModeHooked then
+        editModeHooked = true
+        if EventRegistry and EventRegistry.RegisterCallback then
+            pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Enter", enterNativeEditMode)
+            pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Exit", exitNativeEditMode)
+        end
+        if EditModeManagerFrame then
+            if EditModeManagerFrame.HookScript then
+                pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnShow", enterNativeEditMode)
+                pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnHide", exitNativeEditMode)
+            end
+            if EditModeManagerFrame.RevertAllChanges then
+                hooksecurefunc(EditModeManagerFrame, "RevertAllChanges", function()
+                    if Mover.InEditMode then Mover:RevertEditMode() end
+                end)
+            end
+        end
+    end
 end
 
 function Mover:Register(key, frame, label, defaultPoint, opts)
@@ -220,8 +331,8 @@ function Mover:Register(key, frame, label, defaultPoint, opts)
 
     if not entry.overlay then
         local ov = CreateFrame("Button", "AIOMover_" .. key, UIParent)
-        ov:SetFrameStrata("DIALOG")
-        ov:SetFrameLevel(100)
+        ov:SetFrameStrata("HIGH")
+        ov:SetFrameLevel(30)
         ov:SetMovable(true)
         ov:SetClampedToScreen(true)
         ov:RegisterForDrag("LeftButton")
@@ -262,8 +373,9 @@ function Mover:Register(key, frame, label, defaultPoint, opts)
                 local x = math.floor(((cx - ux) / sc) + 0.5)
                 local y = math.floor(((cy - uy) / sc) + 0.5)
                 if IsShiftKeyDown() then
-                    x = math.floor(x / Mover.GridSize + 0.5) * Mover.GridSize
-                    y = math.floor(y / Mover.GridSize + 0.5) * Mover.GridSize
+                    local snap = getSnapStep()
+                    x = math.floor(x / snap + 0.5) * snap
+                    y = math.floor(y / snap + 0.5) * snap
                 end
                 AIO.db.movers[key] = { "CENTER", "CENTER", x, y }
                 Mover:ApplyOne(key)
@@ -409,32 +521,49 @@ function Mover:SetEnabled(key, isEnabled)
     end
 end
 
-function Mover:Unlock()
+function Mover:Unlock(fromEditMode)
     if InCombatLockdown() then
-        AIO:Print("|cFFFF5555Cannot unlock HUD frames during combat.|r")
+        if not fromEditMode then
+            AIO:Print("|cFFFF5555Cannot unlock HUD frames during combat.|r")
+        end
         return
     end
     self.Unlocked = true
-    createGridOverlay():Show()
-    createControlBar():Show()
+    self.InEditMode = (fromEditMode == true)
+    if self.InEditMode then
+        if gridFrame then gridFrame:Hide() end
+    else
+        createGridOverlay():Show()
+    end
+    configureControlBarMode(self.InEditMode):Show()
+
     for i = 1, #self.Order do
         local key = self.Order[i]
         local entry = self.Frames[key]
         if entry and entry.overlay then
             local enabled = (not entry.disabled) and (not entry.isEnabled or entry.isEnabled())
-            if not enabled or (entry.onlyWhenShown and entry.frame and not entry.frame:IsShown()) then
+            -- In native Edit Mode, let Blizzard's own Edit Mode move native Blizzard frames (e.g. PlayerCastingBarFrame)!
+            local skipInEditMode = self.InEditMode and entry.keepDefaultPosition
+            if not enabled or skipInEditMode or (entry.onlyWhenShown and entry.frame and not entry.frame:IsShown()) then
                 entry.overlay:Hide()
             else
+                if entry.overlay.Label then
+                    entry.overlay.Label:SetText(self.InEditMode and ("H8A: " .. entry.label) or entry.label)
+                end
                 self:ApplyOne(key)
                 entry.overlay:Show()
             end
         end
     end
-    AIO:Print("HUD Unlocked - drag frames or hold |cFFFFFFFFShift|r to snap to grid.")
+    if not self.InEditMode then
+        AIO:Print("HUD Unlocked - drag frames or hold |cFFFFFFFFShift|r to snap to grid.")
+    end
 end
 
-function Mover:Lock()
+function Mover:Lock(fromEditMode)
+    if self.InEditMode and not fromEditMode then return end
     self.Unlocked = false
+    self.InEditMode = false
     self.Selected = nil
     if gridFrame then gridFrame:Hide() end
     if controlBar then controlBar:Hide() end
@@ -447,5 +576,6 @@ function Mover:Lock()
 end
 
 function Mover:Toggle()
-    if self.Unlocked then self:Lock() else self:Unlock() end
+    if self.InEditMode then return end
+    if self.Unlocked then self:Lock() else self:Unlock(false) end
 end
