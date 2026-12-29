@@ -36,9 +36,9 @@ AIO.Defaults = {
         showPowerBar = true,
         smoothBars = true,
         damageTrail = true,
-        portraitStyle = "Pixel", -- "Pixel" (8-Bit Class/Monster Sprite), "3D", "2D", "Off"
-        portrait2DFilter = "TruePixel", -- "TruePixel", "GameBoy", "RetroWash", "CRTColor", "Clean"
-        portraitPixelRes = 12, -- 8, 12, or 16 true pixel mosaic resolution
+        portraitStyle = "2D", -- "2D" (2D Pixel Portrait), "3D", "Off"
+        portrait2DFilter = "CRTColor", -- "TruePixel", "GameBoy", "RetroWash", "CRTColor", "Clean"
+        portraitPixelRes = 24, -- 8, 12, 16, 24, or 32 true pixel mosaic resolution
         classicMedallion = true,
         showEliteDragon = true,
         showPixelHearts = true,
@@ -142,6 +142,10 @@ function AIO:InitDatabase()
     Humble8BitArcadeDB.profiles[pname] = mergeDefaults(Humble8BitArcadeDB.profiles[pname], AIO.Defaults)
     -- Standalone guarantee: never override Blizzard's global UI fonts
     Humble8BitArcadeDB.profiles[pname].general.globalPixelFont = false
+    -- Migrate removed static "Pixel" sprite portrait mode to "2D" Pixel Portrait
+    if Humble8BitArcadeDB.profiles[pname].unitFrames.portraitStyle == "Pixel" then
+        Humble8BitArcadeDB.profiles[pname].unitFrames.portraitStyle = "2D"
+    end
     if type(Humble8BitArcadeDB.scoreboard) ~= "table" then
         Humble8BitArcadeDB.scoreboard = {}
     end

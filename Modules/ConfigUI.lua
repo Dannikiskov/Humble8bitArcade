@@ -198,13 +198,12 @@ local function buildConfigUI()
     local sfUFPort = pUF.SubPages.Portraits
     AIO.UI:SetBuildContext("UnitFrames", "Portraits", "Portraits", sfUFPort)
     c = sfUFPort.Content
-    y = addSectionHeader(c, -4, "Portrait Style & Pixel Filter", "Choose 8-bit sprite, pixelated 2D, or 3D portraits.")
+    y = addSectionHeader(c, -4, "Portrait Style & Pixel Filter", "Choose pixelated 2D or 3D portraits.")
     y = addDropdown(c, y, "Portrait Style", {
-        { key = "Pixel", label = "8-Bit Sprite" },
-        { key = "2D",    label = "2D Pixel Portrait" },
-        { key = "3D",    label = "3D Model" },
-        { key = "Off",   label = "Off" },
-    }, function() return AIO.db.unitFrames.portraitStyle or "Pixel" end,
+        { key = "2D",  label = "2D Pixel Portrait" },
+        { key = "3D",  label = "3D Model" },
+        { key = "Off", label = "Off" },
+    }, function() return AIO.db.unitFrames.portraitStyle or "2D" end,
        function(v) AIO.db.unitFrames.portraitStyle = v end)
     y = addDropdown(c, y, "2D Portrait Pixel Filter", {
         { key = "TruePixel", label = "True Pixel" },
@@ -212,7 +211,7 @@ local function buildConfigUI()
         { key = "RetroWash", label = "Sepia 8-Bit" },
         { key = "CRTColor",  label = "Pixel CRT" },
         { key = "Clean",     label = "Smooth" },
-    }, function() return AIO.db.unitFrames.portrait2DFilter or "TruePixel" end,
+    }, function() return AIO.db.unitFrames.portrait2DFilter or "CRTColor" end,
        function(v) AIO.db.unitFrames.portrait2DFilter = v end)
     y = addDropdown(c, y, "2D Pixel Resolution", {
         { key = 8,  label = "8x8 (Chunky)" },
@@ -220,7 +219,7 @@ local function buildConfigUI()
         { key = 16, label = "16x16 (16-Bit)" },
         { key = 24, label = "24x24 (Crisp)" },
         { key = 32, label = "32x32 (Hi-Res Pixel)" },
-    }, function() return AIO.db.unitFrames.portraitPixelRes or 12 end,
+    }, function() return AIO.db.unitFrames.portraitPixelRes or 24 end,
        function(v) AIO.db.unitFrames.portraitPixelRes = v end)
 
     y = y - 8

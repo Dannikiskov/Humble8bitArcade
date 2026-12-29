@@ -178,10 +178,6 @@ local function updateLowHealthVignette()
     end
 end
 
-function UF:GetPixelPortraitInfo(unit)
-    return AIO.Portrait:GetPixelPortraitInfo(unit)
-end
-
 local function buildPortraitChamber(frame, unit, height)
     return AIO.Portrait:Attach(frame, unit, height)
 end
@@ -782,15 +778,6 @@ function UF:UpdateHealth(frame)
     elseif unit == "target" then
         local isDead = AIO.Readable(UnitIsDeadOrGhost("target")) == true
         local exists = AIO.Readable(UnitExists("target")) == true
-        if frame.PortraitChamber and frame.PortraitChamber.PixelSprite then
-            local sp = frame.PortraitChamber.PixelSprite
-            if sp.SetDesaturated then pcall(sp.SetDesaturated, sp, isDead) end
-            if isDead then
-                sp:SetVertexColor(0.68, 0.42, 0.42, 1)
-            else
-                sp:SetVertexColor(1, 1, 1, 1)
-            end
-        end
         if exists and isDead and frame._aioTargetWasAlive then
             frame._aioTargetWasAlive = false
             if AIO.FX and AIO.FX.TargetDeathExplosion then
