@@ -121,10 +121,38 @@ local function createGridOverlay()
     return gridFrame
 end
 
+local function styleMoverUIFont(fs, size, flags, colorKey)
+    if AIO.UI and AIO.UI.StyleFont then
+        AIO.UI:StyleFont(fs, size, flags, colorKey)
+    else
+        local stdFont = (GameFontNormal and select(1, GameFontNormal:GetFont())) or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+        pcall(fs.SetFont, fs, stdFont, size or 11, flags or "OUTLINE")
+        if colorKey and AIO.Theme and AIO.Theme.Get then
+            local p = AIO.Theme:Get()
+            local c = p and p[colorKey]
+            if c then fs:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+        end
+    end
+end
+
+local function makeControlButton(parent, label, w, h, onClick)
+    local b = AIO.Theme:CreateButton(parent, label, w, h, onClick)
+    if b._aioHoverHand then b._aioHoverHand:Hide(); b._aioHoverHand = nil end
+    b._aioTextPadL = 4
+    if b.Text then
+        b.Text:ClearAllPoints()
+        b.Text:SetPoint("LEFT", b, "LEFT", 4, 0)
+        b.Text:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+        b.Text:SetJustifyH("CENTER")
+        styleMoverUIFont(b.Text, 11, "OUTLINE", "text")
+    end
+    return b
+end
+
 local function createControlBar()
     if controlBar then return controlBar end
     controlBar = CreateFrame("Frame", "Humble8BitMoverControl", UIParent)
-    controlBar:SetSize(470, 80)
+    controlBar:SetSize(496, 82)
     controlBar:SetPoint("TOP", UIParent, "TOP", 0, -48)
     controlBar:SetFrameStrata("DIALOG")
     controlBar:SetFrameLevel(80)
@@ -138,17 +166,23 @@ local function createControlBar()
 
     local title = controlBar:CreateFontString(nil, "OVERLAY")
     title:SetPoint("TOPLEFT", controlBar, "TOPLEFT", 14, -10)
-    AIO.Theme:StyleFont(title, 13, "OUTLINE", "accent")
+    title:SetPoint("TOPRIGHT", controlBar, "TOPRIGHT", -14, -10)
+    title:SetJustifyH("LEFT")
+    title:SetWordWrap(false)
+    styleMoverUIFont(title, 13, "OUTLINE", "accent")
     title:SetText("Humble8Bit HUD Mover")
     controlBar.Title = title
 
     local info = controlBar:CreateFontString(nil, "OVERLAY")
-    info:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-    AIO.Theme:StyleFont(info, 11, "", "textMuted")
+    info:SetPoint("TOPLEFT", controlBar, "TOPLEFT", 14, -29)
+    info:SetPoint("TOPRIGHT", controlBar, "TOPRIGHT", -14, -29)
+    info:SetJustifyH("LEFT")
+    info:SetWordWrap(false)
+    styleMoverUIFont(info, 11, "OUTLINE", "textMuted")
     info:SetText("Drag frames | Shift+Drag snaps to grid | Right-click resets | ESC locks")
     controlBar.Info = info
 
-    local btn1 = AIO.Theme:CreateButton(controlBar, "Lock & Save", 110, 24, function()
+    local btn1 = makeControlButton(controlBar, "Lock & Save", 112, 24, function()
         if Mover.InEditMode then
             Mover:RevertEditMode()
         else
@@ -158,7 +192,7 @@ local function createControlBar()
     btn1:SetPoint("BOTTOMLEFT", controlBar, "BOTTOMLEFT", 14, 10)
     controlBar.Btn1 = btn1
 
-    local btn2 = AIO.Theme:CreateButton(controlBar, "Toggle Grid", 104, 24, function()
+    local btn2 = makeControlButton(controlBar, "Toggle Grid", 112, 24, function()
         if Mover.InEditMode then
             if Mover.Selected then
                 Mover:ResetOne(Mover.Selected)
@@ -172,13 +206,13 @@ local function createControlBar()
     btn2:SetPoint("LEFT", btn1, "RIGHT", 8, 0)
     controlBar.Btn2 = btn2
 
-    local btn3 = AIO.Theme:CreateButton(controlBar, "Reset All", 95, 24, function()
+    local btn3 = makeControlButton(controlBar, "Reset All", 112, 24, function()
         Mover:ResetAll()
     end)
     btn3:SetPoint("LEFT", btn2, "RIGHT", 8, 0)
     controlBar.Btn3 = btn3
 
-    local btn4 = AIO.Theme:CreateButton(controlBar, "Settings", 95, 24, function()
+    local btn4 = makeControlButton(controlBar, "Settings", 112, 24, function()
         if not Mover.InEditMode then Mover:Lock() end
         local cfg = AIO:GetModule("ConfigUI")
         if cfg and cfg.Open then cfg:Open() end
@@ -233,7 +267,7 @@ local function configureControlBarMode(fromEditMode)
         bar.Title:SetText("H8A Frames (Native Edit Mode)")
         bar.Info:SetText("Drag gold H8A frames | Shift snaps | Arrow keys nudge | Right-click resets")
         if bar.Btn1 and bar.Btn1.Text then bar.Btn1.Text:SetText("Revert H8A") end
-        if bar.Btn2 and bar.Btn2.Text then bar.Btn2.Text:SetText("Reset Sel.") end
+        if bar.Btn2 and bar.Btn2.Text then bar.Btn2.Text:SetText("Reset Selected") end
         if bar.Btn3 and bar.Btn3.Text then bar.Btn3.Text:SetText("Reset All") end
         if bar.Btn4 and bar.Btn4.Text then bar.Btn4.Text:SetText("H8A Options") end
     else
@@ -283,9 +317,16 @@ function Mover:Init()
             pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Enter", enterNativeEditMode)
             pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Exit", exitNativeEditMode)
         end
-        if EditModeManagerFrame and EditModeManagerFrame.HookScript then
-            pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnShow", enterNativeEditMode)
-            pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnHide", exitNativeEditMode)
+        if EditModeManagerFrame then
+            if EditModeManagerFrame.HookScript then
+                pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnShow", enterNativeEditMode)
+                pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnHide", exitNativeEditMode)
+            end
+            if EditModeManagerFrame.RevertAllChangesButton and EditModeManagerFrame.RevertAllChangesButton.HookScript then
+                pcall(EditModeManagerFrame.RevertAllChangesButton.HookScript, EditModeManagerFrame.RevertAllChangesButton, "OnClick", function()
+                    if Mover.InEditMode then Mover:RevertEditMode() end
+                end)
+            end
         end
     end
 end
