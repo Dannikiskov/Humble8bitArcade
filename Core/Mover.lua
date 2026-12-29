@@ -283,16 +283,9 @@ function Mover:Init()
             pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Enter", enterNativeEditMode)
             pcall(EventRegistry.RegisterCallback, EventRegistry, "EditMode.Exit", exitNativeEditMode)
         end
-        if EditModeManagerFrame then
-            if EditModeManagerFrame.HookScript then
-                pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnShow", enterNativeEditMode)
-                pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnHide", exitNativeEditMode)
-            end
-            if EditModeManagerFrame.RevertAllChanges then
-                hooksecurefunc(EditModeManagerFrame, "RevertAllChanges", function()
-                    if Mover.InEditMode then Mover:RevertEditMode() end
-                end)
-            end
+        if EditModeManagerFrame and EditModeManagerFrame.HookScript then
+            pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnShow", enterNativeEditMode)
+            pcall(EditModeManagerFrame.HookScript, EditModeManagerFrame, "OnHide", exitNativeEditMode)
         end
     end
 end
