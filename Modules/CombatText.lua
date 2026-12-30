@@ -1066,14 +1066,17 @@ function CT:Init()
                 local boost = (pendingAbility and GetTime() <= pendingAbility.expires) and pendingAbility or nil
                 if boost then pendingAbility = nil end
 
-                local r, g, b = 1.0, isCrit and 0.92 or 0.78, isCrit and 0.14 or 0.22
+                local r, g, b = 1.00, 1.00, 1.00 -- Regular melee / auto-attacks: crisp white
                 local customSz = isCrit and 25 or 18 -- punchy arcade base size
                 local prefix, suffix = "", ""
                 if boost and boost.kind == "SINISTER" then
-                    r, g, b = 1.0, 0.74, 0.14
+                    r, g, b = 1.00, 0.86, 0.16 -- Abilities: bright arcade yellow
                     customSz = isCrit and 27 or 22
                     prefix = "> "
                     suffix = isCrit and "!" or ""
+                elseif boost and boost.kind == "ABILITY" then
+                    r, g, b = 1.00, 0.86, 0.16 -- Other offensive abilities: bright arcade yellow
+                    customSz = isCrit and 26 or 20
                 elseif boost and boost.kind == "EVIS" then
                     local cp = boost.cp or 1
                     r, g, b = 1.0, (cp >= 4) and 0.22 or 0.42, 0.16
@@ -1338,8 +1341,16 @@ function CT:Init()
         end
 
         scoringAPI.DidInterruptCast = didInterrupt
-        AIO.Scoring:OnSpellCast(fight, sName, now, scoringAPI)
+        local prevPending = pendingAbility
+        local handled = AIO.Scoring:OnSpellCast(fight, sName, now, scoringAPI)
         scoringAPI.DidInterruptCast = false
+
+        -- Tag any other offensive ability cast on a hostile target so its hit renders in yellow (leaving regular melee white)
+        if pendingAbility == prevPending and isValidHostileTarget() then
+            if (not handled) or sName == "gouge" or sName == "kick" or sName == "garrote" or sName == "rupture" then
+                pendingAbility = { kind = "ABILITY", expires = now + 0.45 }
+            end
+        end
     end)
 end
 
