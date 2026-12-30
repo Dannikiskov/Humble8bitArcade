@@ -23,35 +23,20 @@ local function appendMobHighScoreToTooltip(tooltip)
     local mobName = AIO.Readable(UnitName(unit))
     if not mobName or mobName == "" then return end
 
+    -- Only show Solo (1v1) high score in enemy tooltips
     local sbSolo = AIO:GetScoreboard("single")
-    local sbMulti = AIO:GetScoreboard("multi")
     local solo = sbSolo and sbSolo[mobName]
-    local multi = sbMulti and sbMulti[mobName]
-    local hasSolo = solo and (solo.bestScore or 0) > 0
-    local hasMulti = multi and (multi.bestScore or 0) > 0
-    if not hasSolo and not hasMulti then return end
+    if not solo or (solo.bestScore or 0) <= 0 then return end
 
+    local rank = solo.bestRank or "C"
+    local rc = AIO:GetRankColor(rank)
     tooltipMarked[tooltip] = true
-    if hasSolo then
-        local rank = solo.bestRank or "C"
-        local rc = AIO:GetRankColor(rank)
-        pcall(tooltip.AddDoubleLine, tooltip,
-            hasMulti and "H8A HS (Solo)" or "H8A HS",
-            string.format("%s (%s)", AIO:FormatScore(solo.bestScore), rank),
-            rc[1], rc[2], rc[3],
-            rc[1], rc[2], rc[3]
-        )
-    end
-    if hasMulti then
-        local rank = multi.bestRank or "C"
-        local rc = AIO:GetRankColor(rank)
-        pcall(tooltip.AddDoubleLine, tooltip,
-            "H8A HS (Multi)",
-            string.format("%s (%s)", AIO:FormatScore(multi.bestScore), rank),
-            rc[1], rc[2], rc[3],
-            rc[1], rc[2], rc[3]
-        )
-    end
+    pcall(tooltip.AddDoubleLine, tooltip,
+        "H8A HS",
+        string.format("%s (%s)", AIO:FormatScore(solo.bestScore), rank),
+        rc[1], rc[2], rc[3],
+        rc[1], rc[2], rc[3]
+    )
 end
 
 local function scanLootForBestDrop()
@@ -73,7 +58,7 @@ local function scanLootForBestDrop()
                 if okI and itemName and not AIO.IsSecret(itemName) then
                     local price = AIO.SafeNumber(sellPrice, 0) or 0
                     if price > 0 then
-                        AIO:RecordEnemyLoot(mobName, itemName, link, price, AIO.SafeNumber(quality, 1), AIO.LastKilledWasMulti == true)
+                        AIO:RecordEnemyLoot(mobName, itemName, link, price, AIO.SafeNumber(quality, 1), AIO.LastKilledBoardMode or "single")
                     end
                 end
             end

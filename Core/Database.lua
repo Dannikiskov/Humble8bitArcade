@@ -152,24 +152,43 @@ function AIO:InitDatabase()
     if type(Humble8BitArcadeDB.multiScoreboard) ~= "table" then
         Humble8BitArcadeDB.multiScoreboard = {}
     end
+    if type(Humble8BitArcadeDB.groupScoreboard) ~= "table" then
+        Humble8BitArcadeDB.groupScoreboard = {}
+    end
+    if type(Humble8BitArcadeDB.groupMultiScoreboard) ~= "table" then
+        Humble8BitArcadeDB.groupMultiScoreboard = {}
+    end
     AIO.db = Humble8BitArcadeDB.profiles[pname]
     AIO.charDB = Humble8BitArcadeCharDB
 end
 
+local SCOREBOARD_KEYS = {
+    single       = "scoreboard",
+    multi        = "multiScoreboard",
+    group_single = "groupScoreboard",
+    group_multi  = "groupMultiScoreboard",
+}
+
 function AIO:GetScoreboard(mode)
     if type(Humble8BitArcadeDB) ~= "table" then Humble8BitArcadeDB = {} end
-    if mode == "multi" then
-        if type(Humble8BitArcadeDB.multiScoreboard) ~= "table" then Humble8BitArcadeDB.multiScoreboard = {} end
-        return Humble8BitArcadeDB.multiScoreboard
-    end
-    if type(Humble8BitArcadeDB.scoreboard) ~= "table" then Humble8BitArcadeDB.scoreboard = {} end
-    return Humble8BitArcadeDB.scoreboard
+    local dbKey = SCOREBOARD_KEYS[mode] or "scoreboard"
+    if type(Humble8BitArcadeDB[dbKey]) ~= "table" then Humble8BitArcadeDB[dbKey] = {} end
+    return Humble8BitArcadeDB[dbKey]
 end
 
-function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken, isMulti, foeCount, pullMobs)
+function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken, modeOrIsMulti, foeCount, pullMobs)
     if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false end
     score = math.floor(tonumber(score) or 0)
     if score <= 0 then return false end
+
+    local mode
+    if type(modeOrIsMulti) == "string" and SCOREBOARD_KEYS[modeOrIsMulti] then
+        mode = modeOrIsMulti
+    else
+        mode = (modeOrIsMulti == true) and "multi" or "single"
+    end
+    local isMulti = (mode == "multi" or mode == "group_multi")
+
     local hits = (type(hitsTaken) == "number") and math.max(0, math.floor(hitsTaken)) or nil
     local cleanDur = (type(durationSec) == "number" and durationSec >= 0) and math.max(0.1, durationSec) or nil
     local foes = (isMulti and math.max(2, math.floor(tonumber(foeCount) or 2))) or 1
@@ -181,7 +200,7 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
         end
     end
 
-    local sb = self:GetScoreboard(isMulti and "multi" or "single")
+    local sb = self:GetScoreboard(mode)
     local entry = sb[enemyName]
     local isNewRecord = false
     if not entry then
@@ -233,10 +252,17 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
     return isNewRecord, entry
 end
 
-function AIO:RecordEnemyLoot(enemyName, itemName, itemLink, copperVal, quality, isMulti)
+function AIO:RecordEnemyLoot(enemyName, itemName, itemLink, copperVal, quality, modeOrIsMulti)
     if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false end
     copperVal = math.floor(tonumber(copperVal) or 0)
     if copperVal <= 0 or not itemName or itemName == "" then return false end
+
+    local primaryMode
+    if type(modeOrIsMulti) == "string" and SCOREBOARD_KEYS[modeOrIsMulti] then
+        primaryMode = modeOrIsMulti
+    else
+        primaryMode = (modeOrIsMulti == true) and "multi" or "single"
+    end
 
     local function applyLoot(sb, createIfMissing)
         local entry = sb[enemyName]
@@ -260,10 +286,16 @@ function AIO:RecordEnemyLoot(enemyName, itemName, itemLink, copperVal, quality, 
         return false
     end
 
-    local updated = applyLoot(self:GetScoreboard(isMulti and "multi" or "single"), true)
-    -- Also update the other board if an entry for this mob already exists there
-    local otherUpdated = applyLoot(self:GetScoreboard(isMulti and "single" or "multi"), false)
-    if updated or otherUpdated then
+    local anyUpdated = applyLoot(self:GetScoreboard(primaryMode), true)
+    -- Also update best loot on any other board where this mob is already indexed
+    for m in pairs(SCOREBOARD_KEYS) do
+        if m ~= primaryMode then
+            if applyLoot(self:GetScoreboard(m), false) then
+                anyUpdated = true
+            end
+        end
+    end
+    if anyUpdated then
         AIO:FireCallback("SCOREBOARD_UPDATED")
         return true
     end
@@ -272,13 +304,13 @@ end
 
 function AIO:ClearScoreboard(mode)
     if type(Humble8BitArcadeDB) == "table" then
-        if mode == "multi" then
-            Humble8BitArcadeDB.multiScoreboard = {}
-        elseif mode == "single" then
-            Humble8BitArcadeDB.scoreboard = {}
+        local dbKey = mode and SCOREBOARD_KEYS[mode]
+        if dbKey then
+            Humble8BitArcadeDB[dbKey] = {}
         else
-            Humble8BitArcadeDB.scoreboard = {}
-            Humble8BitArcadeDB.multiScoreboard = {}
+            for _, k in pairs(SCOREBOARD_KEYS) do
+                Humble8BitArcadeDB[k] = {}
+            end
         end
     end
     AIO:FireCallback("SCOREBOARD_UPDATED")

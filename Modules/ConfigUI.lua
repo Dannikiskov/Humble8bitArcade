@@ -457,11 +457,20 @@ local function buildConfigUI()
     finalizePage(sfDmgBan, y)
     pages.CombatText = pDmg
 
-    -- TAB 4: PERSISTENT MOB INDEX & ARCADE HIGH SCORES (Top Sub-Panes: Single Kills | Multi Kills)
+    -- TAB 4: PERSISTENT MOB INDEX & ARCADE HIGH SCORES (4 Top Sub-Panes: Solo | Solo Multi | Group | Group Multi)
     local pSc = AIO.UI:CreateTabbedPage(contentArea, "Scores", {
-        { key = "Single", label = "Single Kills (1v1)" },
-        { key = "Multi",  label = "Multi Kills (2+)" },
+        { key = "Single",      label = "Solo (1v1)" },
+        { key = "Multi",       label = "Solo Multi" },
+        { key = "GroupSingle", label = "Group (1v1)" },
+        { key = "GroupMulti",  label = "Group Multi" },
     })
+
+    local BOARD_LABELS = {
+        single       = "Solo (1v1)",
+        multi        = "Solo Multi (2+)",
+        group_single = "Group (1v1)",
+        group_multi  = "Group Multi (2+)",
+    }
 
     local rankColors = AIO.RANK_COLORS
     local qualColors = AIO.QUALITY_COLORS
@@ -472,7 +481,7 @@ local function buildConfigUI()
     local pendingClearMode
     local function showClearConfirm(mode)
         pendingClearMode = mode
-        local modeLabel = (mode == "multi") and "Multi-Kill (2+)" or "Single-Kill (1v1)"
+        local modeLabel = BOARD_LABELS[mode] or "Solo (1v1)"
         if not clearConfirmFrame then
             local cf = CreateFrame("Frame", "H8AClearScoresConfirm", UIParent)
             cf:SetSize(340, 132)
@@ -499,8 +508,9 @@ local function buildConfigUI()
             local yesBtn = makeUIButton(cf, "Yes, Clear", 120, 26, function()
                 cf:Hide()
                 if pendingClearMode then
+                    local lbl = BOARD_LABELS[pendingClearMode] or pendingClearMode
                     AIO:ClearScoreboard(pendingClearMode)
-                    AIO:Print("Cleared " .. ((pendingClearMode == "multi") and "Multi-Kill" or "Single-Kill") .. " high scores.")
+                    AIO:Print("Cleared " .. lbl .. " high scores.")
                     pendingClearMode = nil
                 end
             end)
@@ -615,6 +625,7 @@ local function buildConfigUI()
     end
 
     local function buildScorePane(sf, mode, hdrTitle, hdrSub, clearLabel)
+        local isMultiBoard = (mode == "multi" or mode == "group_multi")
         local cSc = sf.Content
         local sy = addSectionHeader(cSc, -4, hdrTitle, hdrSub)
 
@@ -747,7 +758,7 @@ local function buildConfigUI()
                 table.sort(list, function(a, b) return a.bestScore > b.bestScore end)
             end
 
-            local lblPrefix = (mode == "multi") and "Multi Mobs" or "Solo Mobs"
+            local lblPrefix = BOARD_LABELS[mode] or "Solo"
             summaryFS:SetText(string.format("%s: %d   |   Top Score: %s   |   K.O.s: %d", lblPrefix, totalMobs, fmtScore(topScore), totalKills))
 
             local maxShow = math.min(60, #list)
@@ -755,7 +766,7 @@ local function buildConfigUI()
                 local e = list[i]
                 local row = scoreRows[i]
                 if not row then
-                    row = CreateFrame(mode == "multi" and "Button" or "Frame", nil, cSc)
+                    row = CreateFrame(isMultiBoard and "Button" or "Frame", nil, cSc)
                     row:SetHeight(22)
                     row:SetPoint("TOPLEFT", cSc, "TOPLEFT", 4, sy - (i - 1) * 24)
                     row:SetPoint("TOPRIGHT", cSc, "TOPRIGHT", -8, sy - (i - 1) * 24)
@@ -764,7 +775,7 @@ local function buildConfigUI()
                     rbg._aioKeep = true
                     rbg:SetAllPoints(row)
                     rbg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.04 or 0.08)
-                    if mode == "multi" then
+                    if isMultiBoard then
                         local hl = row:CreateTexture(nil, "HIGHLIGHT")
                         hl._aioKeep = true
                         hl:SetAllPoints(row)
@@ -800,7 +811,7 @@ local function buildConfigUI()
                         if d.minHitsTaken ~= nil then
                             GameTooltip:AddLine(string.format("Hits Taken: %d best / %d worst", d.minHitsTaken, d.maxHitsTaken or d.minHitsTaken), 0.78, 0.84, 0.94)
                         end
-                        if mode == "multi" then
+                        if isMultiBoard then
                             GameTooltip:AddLine("Click to list all mobs in this pull.", 0.65, 0.92, 0.65)
                         end
                         GameTooltip:Show()
@@ -814,7 +825,7 @@ local function buildConfigUI()
                 elseif i == 2 then row.Num:SetTextColor(0.84, 0.88, 0.94)
                 elseif i == 3 then row.Num:SetTextColor(0.86, 0.54, 0.26)
                 else row.Num:SetTextColor(0.68, 0.66, 0.62) end
-                local displayName = (mode == "multi" and e.maxFoes and e.maxFoes >= 2)
+                local displayName = (isMultiBoard and e.maxFoes and e.maxFoes >= 2)
                     and (e.name .. " |cFFFFAE3D(x" .. e.maxFoes .. ")|r")
                     or e.name
                 row.Name:SetText(displayName)
@@ -867,21 +878,37 @@ local function buildConfigUI()
         AIO:RegisterCallback("SCOREBOARD_UPDATED", rebuildScoreRows)
     end
 
-    AIO.UI:SetBuildContext("Scores", "Single", "Single Kills", pSc.SubPages.Single)
+    AIO.UI:SetBuildContext("Scores", "Single", "Solo (1v1)", pSc.SubPages.Single)
     buildScorePane(
         pSc.SubPages.Single,
         "single",
-        "Single-Kill High Scores (1v1)",
-        "Clean 1v1 duels: Best Score, Shortest Kill, Fewest Hits Taken & Highest-Value Loot.",
+        "Solo High Scores (1v1)",
+        "Solo 1v1 duels (also shown on enemy tooltips): Best Score, Shortest Kill, Fewest Hits & Best Loot.",
         "Clear Solo"
     )
-    AIO.UI:SetBuildContext("Scores", "Multi", "Multi Kills", pSc.SubPages.Multi)
+    AIO.UI:SetBuildContext("Scores", "Multi", "Solo Multi", pSc.SubPages.Multi)
     buildScorePane(
         pSc.SubPages.Multi,
         "multi",
-        "Multi-Kill High Scores (2+ Enemies)",
-        "Crowd pulls & chained K.O.s tracked separately with Crowd multiplier & Multi-K.O. bonuses.",
+        "Solo Multi-Kill High Scores (2+ Enemies)",
+        "Solo crowd pulls & chained K.O.s. Click any row to view all mobs in that pull.",
         "Clear Multi"
+    )
+    AIO.UI:SetBuildContext("Scores", "GroupSingle", "Group (1v1)", pSc.SubPages.GroupSingle)
+    buildScorePane(
+        pSc.SubPages.GroupSingle,
+        "group_single",
+        "Group High Scores (1v1)",
+        "Single-target fights while in a party or raid (tracked separately from solo records).",
+        "Clear Group"
+    )
+    AIO.UI:SetBuildContext("Scores", "GroupMulti", "Group Multi", pSc.SubPages.GroupMulti)
+    buildScorePane(
+        pSc.SubPages.GroupMulti,
+        "group_multi",
+        "Group Multi-Kill High Scores (2+ Enemies)",
+        "Party/raid multi-pulls & dungeon packs. Click any row to view all mobs in that pull.",
+        "Clear Grp Multi"
     )
     pages.Scores = pSc
 

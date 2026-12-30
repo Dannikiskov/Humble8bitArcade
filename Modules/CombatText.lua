@@ -443,6 +443,13 @@ local function updateArcadePrompt(now)
     end
 end
 
+local function isPlayerInGroup()
+    if _G.IsInGroup and AIO.Readable(_G.IsInGroup()) == true then return true end
+    if UnitInParty and AIO.Readable(UnitInParty("player")) == true then return true end
+    if UnitInRaid and AIO.Readable(UnitInRaid("player")) == true then return true end
+    return false
+end
+
 local function pauseLiveComboHUD()
     comboState.heat = 0
     comboState.rankIdx = 0
@@ -474,7 +481,9 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     local pullMobs = getCombatPullMobNames()
     local totalFoes = math.max(#pullMobs, combatKills + (isKill and 1 or 0))
     local isMulti = (totalFoes >= 2)
-    local sb = AIO:GetScoreboard(isMulti and "multi" or "single")
+    local inGroup = isPlayerInGroup()
+    local boardMode = inGroup and (isMulti and "group_multi" or "group_single") or (isMulti and "multi" or "single")
+    local sb = AIO:GetScoreboard(boardMode)
     local prevBest = (sb[name] and sb[name].bestScore) or 0
 
     local peakIdx = math.max(1, fight.peakRankIdx or comboState.rankIdx or 1)
@@ -506,10 +515,10 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     if multiBonus > 0 then mParts[#mParts + 1] = "+" .. multiBonus end
     local modLine = table.concat(mParts, "  ")
 
-    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, isMulti, totalFoes, isMulti and pullMobs or nil)
+    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, boardMode, totalFoes, isMulti and pullMobs or nil)
     if isKill then
         AIO.LastKilledEnemyName = name
-        AIO.LastKilledWasMulti = isMulti
+        AIO.LastKilledBoardMode = boardMode
     end
     if isKill and not hasUnrecordedFight() then
         -- Last tracked enemy just died: freeze & hide live decay HUD immediately instead of waiting for PLAYER_REGEN_ENABLED!
@@ -518,7 +527,16 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     if isKill or forceRecap then
         showStageClearTally(name, finalScore, peakRank, paceLine, modLine, multiTag or (not isKill and "* COMBAT RECAP *" or nil), prevBest, isKill and isNewRecord)
         if isKill and isNewRecord then
-            local recTag = isMulti and ("* NEW MULTI HIGH SCORE (x" .. totalFoes .. ") *") or "* NEW HIGH SCORE *"
+            local recTag
+            if boardMode == "group_multi" then
+                recTag = "* NEW GROUP MULTI HIGH SCORE (x" .. totalFoes .. ") *"
+            elseif boardMode == "group_single" then
+                recTag = "* NEW GROUP HIGH SCORE *"
+            elseif boardMode == "multi" then
+                recTag = "* NEW MULTI HIGH SCORE (x" .. totalFoes .. ") *"
+            else
+                recTag = "* NEW HIGH SCORE *"
+            end
             AIO:Print("|cFFFFD63D" .. recTag .. "|r vs |cFFFFFFFF" .. name .. "|r: |cFF44FF88" .. formatArcadeScore(finalScore) .. "|r (x" .. string.format("%.1f", totalMod) .. ", Rank " .. peakRank .. ") - type |cFFFFFFFF/h8a scores|r")
         end
     end
