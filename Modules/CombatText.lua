@@ -180,6 +180,22 @@ local function isValidHostileTarget()
     return true
 end
 
+local function isOtherPlayersTarget()
+    if UnitIsTapDenied and AIO.Readable(UnitIsTapDenied("target")) == true then
+        return true
+    end
+    if AIO.Readable(UnitExists("targettarget")) == true
+       and AIO.Readable(UnitIsPlayer("targettarget")) == true
+       and AIO.Readable(UnitIsUnit("targettarget", "player")) ~= true then
+        local inMyGroup = (UnitInParty and AIO.Readable(UnitInParty("targettarget")) == true)
+            or (UnitInRaid and AIO.Readable(UnitInRaid("targettarget")) == true)
+        if not inMyGroup then
+            return true
+        end
+    end
+    return false
+end
+
 local function getOrCreateFight(key, name, now)
     if not key then return nil end
     local tNow = now or GetTime()
@@ -958,7 +974,7 @@ function CT:Init()
     AIO:RegisterEvent("PLAYER_TARGET_CHANGED", function()
         if not AIO.db.combatText.enabled then return end
         local key, tn = getCurrentTargetKeyAndName()
-        if key and AIO.Readable(UnitAffectingCombat("player")) == true and AIO.Readable(UnitIsDeadOrGhost("target")) ~= true then
+        if key and AIO.Readable(UnitAffectingCombat("player")) == true and AIO.Readable(UnitIsDeadOrGhost("target")) ~= true and not isOtherPlayersTarget() then
             local fight = getOrCreateFight(key, tn, GetTime())
             if fight then
                 comboState.activeKey = key
@@ -1061,6 +1077,9 @@ function CT:Init()
                 end
             end
         elseif unit == "target" then
+            -- Ignore damage on a target when we aren't in combat or when another non-group player owns/is fighting it!
+            if AIO.Readable(UnitAffectingCombat("player")) ~= true then return end
+            if isOtherPlayersTarget() then return end
             if safeAction == "WOUND" then
                 raceState.outHits = raceState.outHits + 1
                 local boost = (pendingAbility and GetTime() <= pendingAbility.expires) and pendingAbility or nil
