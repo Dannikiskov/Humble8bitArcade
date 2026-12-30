@@ -111,17 +111,12 @@ AIO.Scoring:RegisterClass("ROGUE", {
 
         if SINISTER_BUILDERS[sName] then
             api.SetPendingAbility("SINISTER", nil, 0.60)
-            api.TriggerSinisterFX()
             return true
         end
 
         if EVIS_FINISHERS[sName] then
             local usedCP = api.ConsumeCP()
             api.SetPendingAbility("EVIS", usedCP, 0.65)
-            api.TriggerEviscerateFX(usedCP)
-            if usedCP >= 4 then
-                api.PopMod(string.format("+%dCP FINISHER!", usedCP), 1.00, 0.36, 0.16)
-            end
             return true
         end
         return false

@@ -1089,9 +1089,18 @@ function CT:Init()
                     tierBump = cp / 5 -- 5 CP Eviscerate = +1.0 full rank tier up!
                     isFin = (cp >= 4)
                     basePts = 150 * cp
+                    if scoringAPI and scoringAPI.TriggerEviscerateFX then
+                        scoringAPI.TriggerEviscerateFX(cp)
+                    end
+                    if cp >= 4 and scoringAPI and scoringAPI.PopMod then
+                        scoringAPI.PopMod(string.format("+%dCP FINISHER!", cp), 1.00, 0.36, 0.16)
+                    end
                 elseif boost and boost.kind == "SINISTER" then
                     pts = isCrit and 3.0 or 1.8
                     basePts = isCrit and 240 or 120
+                    if scoringAPI and scoringAPI.TriggerSinisterFX then
+                        scoringAPI.TriggerSinisterFX()
+                    end
                 elseif isCrit then
                     pts = 2.0
                     basePts = math.floor(basePts * 1.75)
@@ -1101,6 +1110,9 @@ function CT:Init()
                 end
                 addComboScore(pts, isFin, tierBump, basePts)
             elseif safeAction == "DODGE" or safeAction == "PARRY" or safeAction == "BLOCK" or safeAction == "MISS" or safeAction == "IMMUNE" or safeAction == "RESIST" then
+                if safeAction ~= "BLOCK" and pendingAbility and GetTime() <= pendingAbility.expires then
+                    pendingAbility = nil
+                end
                 spawnRaceDrop("RIGHT", safeAction, 0.72, 0.74, 0.82, false, false, false)
             end
         end
