@@ -457,12 +457,13 @@ local function buildConfigUI()
     finalizePage(sfDmgBan, y)
     pages.CombatText = pDmg
 
-    -- TAB 4: PERSISTENT MOB INDEX & ARCADE HIGH SCORES (4 Top Sub-Panes: Solo | Solo Multi | Group | Group Multi)
+    -- TAB 4: PERSISTENT MOB INDEX & ARCADE HIGH SCORES (5 Top Sub-Panes: Solo | Solo Multi | Group | Group Multi | PvP)
     local pSc = AIO.UI:CreateTabbedPage(contentArea, "Scores", {
         { key = "Single",      label = "Solo (1v1)" },
         { key = "Multi",       label = "Solo Multi" },
         { key = "GroupSingle", label = "Group (1v1)" },
         { key = "GroupMulti",  label = "Group Multi" },
+        { key = "PvP",         label = "PvP" },
     })
 
     local BOARD_LABELS = {
@@ -470,6 +471,7 @@ local function buildConfigUI()
         multi        = "Solo Multi (2+)",
         group_single = "Group (1v1)",
         group_multi  = "Group Multi (2+)",
+        pvp          = "PvP",
     }
 
     local rankColors = AIO.RANK_COLORS
@@ -624,8 +626,23 @@ local function buildConfigUI()
         if AIO.FX and AIO.FX.MenuPop then AIO.FX:MenuPop(multiDetailsFrame) end
     end
 
+    local function getClassColorRGB(classFile)
+        if classFile then
+            if C_ClassColor and C_ClassColor.GetClassColor then
+                local ok, cObj = pcall(C_ClassColor.GetClassColor, classFile)
+                if ok and cObj and cObj.GetRGB then
+                    return cObj:GetRGB()
+                end
+            end
+            local rc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+            if rc then return rc.r, rc.g, rc.b end
+        end
+        return 0.96, 0.94, 0.88
+    end
+
     local function buildScorePane(sf, mode, hdrTitle, hdrSub, clearLabel)
         local isMultiBoard = (mode == "multi" or mode == "group_multi")
+        local isPvPBoard = (mode == "pvp")
         local cSc = sf.Content
         local sy = addSectionHeader(cSc, -4, hdrTitle, hdrSub)
 
@@ -654,11 +671,17 @@ local function buildConfigUI()
         local mPh = mBox:CreateFontString(nil, "OVERLAY")
         mPh:SetPoint("LEFT", mBox, "LEFT", 6, 0)
         styleUIFont(mPh, 9, "OUTLINE", "textMuted")
-        mPh:SetText("Filter mob...")
+        mPh:SetText(isPvPBoard and "Filter player/class..." or "Filter mob...")
 
         local rebuildScoreRows
         local sortBtns = {}
-        local sortDefs = {
+        local sortDefs = isPvPBoard and {
+            { key = "score",   label = "Score", w = 54 },
+            { key = "fastest", label = "Fast",  w = 46 },
+            { key = "hits",    label = "Hits",  w = 46 },
+            { key = "level",   label = "Lvl",   w = 42 },
+            { key = "class",   label = "Class", w = 52 },
+        } or {
             { key = "score",    label = "Score",    w = 56 },
             { key = "fastest",  label = "Fast",     w = 48 },
             { key = "hits",     label = "Hits",     w = 50 },
@@ -693,13 +716,24 @@ local function buildConfigUI()
             fs:SetText(txt)
             return fs
         end
-        mkCol(hdrRow,   4,  24, "#",        "LEFT")
-        mkCol(hdrRow,  30, 140, "ENEMY",    "LEFT")
-        mkCol(hdrRow, 172,  66, "SCORE",    "RIGHT")
-        mkCol(hdrRow, 240,  32, "RNK",      "CENTER")
-        mkCol(hdrRow, 274,  48, "FAST",     "RIGHT")
-        mkCol(hdrRow, 324,  48, "HITS",     "RIGHT")
-        mkCol(hdrRow, 376, 118, "BEST LOOT","RIGHT")
+        if isPvPBoard then
+            mkCol(hdrRow,   4,  24, "#",       "LEFT")
+            mkCol(hdrRow,  30, 128, "PLAYER",  "LEFT")
+            mkCol(hdrRow, 160,  72, "CLASS",   "LEFT")
+            mkCol(hdrRow, 234,  34, "LVL",     "CENTER")
+            mkCol(hdrRow, 270,  66, "SCORE",   "RIGHT")
+            mkCol(hdrRow, 338,  32, "RNK",     "CENTER")
+            mkCol(hdrRow, 372,  48, "FAST",    "RIGHT")
+            mkCol(hdrRow, 424,  48, "HITS",    "RIGHT")
+        else
+            mkCol(hdrRow,   4,  24, "#",        "LEFT")
+            mkCol(hdrRow,  30, 140, "ENEMY",    "LEFT")
+            mkCol(hdrRow, 172,  66, "SCORE",    "RIGHT")
+            mkCol(hdrRow, 240,  32, "RNK",      "CENTER")
+            mkCol(hdrRow, 274,  48, "FAST",     "RIGHT")
+            mkCol(hdrRow, 324,  48, "HITS",     "RIGHT")
+            mkCol(hdrRow, 376, 118, "BEST LOOT","RIGHT")
+        end
         sy = sy - 22
 
         local scoreRows = {}
@@ -725,7 +759,11 @@ local function buildConfigUI()
                     totalKills = totalKills + (e.kills or 0)
                     if (e.bestScore or 0) > topScore then topScore = e.bestScore end
                     local ename = e.name or name
-                    if q == "" or string.find(string.lower(ename), q, 1, true) then
+                    local clsText = e.pvpClassName or e.pvpClass or ""
+                    local matchQ = (q == "")
+                        or (string.find(string.lower(ename), q, 1, true) ~= nil)
+                        or (isPvPBoard and clsText ~= "" and string.find(string.lower(clsText), q, 1, true) ~= nil)
+                    if matchQ then
                         list[#list + 1] = {
                             name = ename,
                             bestScore = e.bestScore or 0,
@@ -737,6 +775,10 @@ local function buildConfigUI()
                             maxFoes = e.maxFoes,
                             bestPullMobs = e.bestPullMobs,
                             lastPullMobs = e.lastPullMobs,
+                            pvpClass = e.pvpClass,
+                            pvpClassName = e.pvpClassName,
+                            pvpLevel = e.pvpLevel,
+                            lastDate = e.lastDate,
                             bestLootValue = e.bestLootValue or 0,
                             bestLootName = e.bestLootName,
                             bestLootLink = e.bestLootLink,
@@ -750,6 +792,14 @@ local function buildConfigUI()
                 table.sort(list, function(a, b) return (a.fastestSec or 99999) < (b.fastestSec or 99999) end)
             elseif mobSort == "hits" then
                 table.sort(list, function(a, b) return (a.minHitsTaken or 999) < (b.minHitsTaken or 999) end)
+            elseif mobSort == "level" then
+                table.sort(list, function(a, b) return (a.pvpLevel or 0) > (b.pvpLevel or 0) end)
+            elseif mobSort == "class" then
+                table.sort(list, function(a, b)
+                    local ca, cb = string.lower(a.pvpClassName or a.pvpClass or ""), string.lower(b.pvpClassName or b.pvpClass or "")
+                    if ca ~= cb then return ca < cb end
+                    return a.bestScore > b.bestScore
+                end)
             elseif mobSort == "loot" then
                 table.sort(list, function(a, b) return (a.bestLootValue or 0) > (b.bestLootValue or 0) end)
             elseif mobSort == "name" then
@@ -784,18 +834,38 @@ local function buildConfigUI()
                             if selfRow._entry then showMultiPullDetails(selfRow._entry) end
                         end)
                     end
-                    row.Num   = mkCol(row,   4,  24, "", "LEFT",   "accent")
-                    row.Name  = mkCol(row,  30, 140, "", "LEFT",   "text")
-                    row.Score = mkCol(row, 172,  66, "", "RIGHT",  "accent")
-                    row.Rank  = mkCol(row, 240,  32, "", "CENTER", "accent")
-                    row.Time  = mkCol(row, 274,  48, "", "RIGHT",  "textMuted")
-                    row.Hits  = mkCol(row, 324,  48, "", "RIGHT",  "text")
-                    row.Loot  = mkCol(row, 376, 118, "", "RIGHT",  "text")
+                    if isPvPBoard then
+                        row.Num   = mkCol(row,   4,  24, "", "LEFT",   "accent")
+                        row.Name  = mkCol(row,  30, 128, "", "LEFT",   "text")
+                        row.Class = mkCol(row, 160,  72, "", "LEFT",   "text")
+                        row.Level = mkCol(row, 234,  34, "", "CENTER", "accent")
+                        row.Score = mkCol(row, 270,  66, "", "RIGHT",  "accent")
+                        row.Rank  = mkCol(row, 338,  32, "", "CENTER", "accent")
+                        row.Time  = mkCol(row, 372,  48, "", "RIGHT",  "textMuted")
+                        row.Hits  = mkCol(row, 424,  48, "", "RIGHT",  "text")
+                    else
+                        row.Num   = mkCol(row,   4,  24, "", "LEFT",   "accent")
+                        row.Name  = mkCol(row,  30, 140, "", "LEFT",   "text")
+                        row.Score = mkCol(row, 172,  66, "", "RIGHT",  "accent")
+                        row.Rank  = mkCol(row, 240,  32, "", "CENTER", "accent")
+                        row.Time  = mkCol(row, 274,  48, "", "RIGHT",  "textMuted")
+                        row.Hits  = mkCol(row, 324,  48, "", "RIGHT",  "text")
+                        row.Loot  = mkCol(row, 376, 118, "", "RIGHT",  "text")
+                    end
                     row:SetScript("OnEnter", function(selfRow)
                         local d = selfRow._entry
                         if not d then return end
                         GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
-                        if d.bestLootLink then
+                        if isPvPBoard then
+                            local cr, cg, cb = getClassColorRGB(d.pvpClass)
+                            GameTooltip:AddLine(d.name, cr, cg, cb)
+                            local lvlStr = (d.pvpLevel and d.pvpLevel > 0) and ("Level " .. tostring(d.pvpLevel)) or "Level ??"
+                            GameTooltip:AddLine(lvlStr .. " " .. (d.pvpClassName or d.pvpClass or "Player"), 0.92, 0.92, 0.94)
+                            GameTooltip:AddLine("PvP K.O.s: " .. tostring(d.kills or 0), 1, 0.86, 0.30)
+                            if d.lastDate and d.lastDate ~= "" then
+                                GameTooltip:AddLine("Last Fought: " .. tostring(d.lastDate), 0.72, 0.72, 0.76)
+                            end
+                        elseif d.bestLootLink then
                             pcall(GameTooltip.SetHyperlink, GameTooltip, d.bestLootLink)
                             GameTooltip:AddLine(" ")
                             GameTooltip:AddLine("Dropped by: " .. d.name .. " (" .. tostring(d.kills) .. " K.O.s)", 0.96, 0.82, 0.30)
@@ -825,10 +895,19 @@ local function buildConfigUI()
                 elseif i == 2 then row.Num:SetTextColor(0.84, 0.88, 0.94)
                 elseif i == 3 then row.Num:SetTextColor(0.86, 0.54, 0.26)
                 else row.Num:SetTextColor(0.68, 0.66, 0.62) end
-                local displayName = (isMultiBoard and e.maxFoes and e.maxFoes >= 2)
-                    and (e.name .. " |cFFFFAE3D(x" .. e.maxFoes .. ")|r")
-                    or e.name
-                row.Name:SetText(displayName)
+                if isPvPBoard then
+                    local cr, cg, cb = getClassColorRGB(e.pvpClass)
+                    row.Name:SetText(e.name)
+                    row.Name:SetTextColor(cr, cg, cb)
+                    row.Class:SetText(e.pvpClassName or e.pvpClass or "-")
+                    row.Class:SetTextColor(cr, cg, cb)
+                    row.Level:SetText((e.pvpLevel and e.pvpLevel > 0) and tostring(e.pvpLevel) or "??")
+                else
+                    local displayName = (isMultiBoard and e.maxFoes and e.maxFoes >= 2)
+                        and (e.name .. " |cFFFFAE3D(x" .. e.maxFoes .. ")|r")
+                        or e.name
+                    row.Name:SetText(displayName)
+                end
                 row.Score:SetText(fmtScore(e.bestScore))
                 local rc = rankColors[e.bestRank] or rankColors.C
                 row.Rank:SetText(e.bestRank)
@@ -847,13 +926,15 @@ local function buildConfigUI()
                     row.Hits:SetText("-")
                     row.Hits:SetTextColor(0.65, 0.65, 0.68)
                 end
-                if (e.bestLootValue or 0) > 0 and e.bestLootName then
-                    local qc = qualColors[e.bestLootQuality] or qualColors[1]
-                    row.Loot:SetText(fmtCopper(e.bestLootValue) .. " " .. e.bestLootName)
-                    row.Loot:SetTextColor(qc[1], qc[2], qc[3])
-                else
-                    row.Loot:SetText("-")
-                    row.Loot:SetTextColor(0.55, 0.55, 0.58)
+                if row.Loot then
+                    if (e.bestLootValue or 0) > 0 and e.bestLootName then
+                        local qc = qualColors[e.bestLootQuality] or qualColors[1]
+                        row.Loot:SetText(fmtCopper(e.bestLootValue) .. " " .. e.bestLootName)
+                        row.Loot:SetTextColor(qc[1], qc[2], qc[3])
+                    else
+                        row.Loot:SetText("-")
+                        row.Loot:SetTextColor(0.55, 0.55, 0.58)
+                    end
                 end
                 row:Show()
             end
@@ -909,6 +990,14 @@ local function buildConfigUI()
         "Group Multi-Kill High Scores (2+ Enemies)",
         "Party/raid multi-pulls & dungeon packs. Click any row to view all mobs in that pull.",
         "Clear Grp Multi"
+    )
+    AIO.UI:SetBuildContext("Scores", "PvP", "PvP", pSc.SubPages.PvP)
+    buildScorePane(
+        pSc.SubPages.PvP,
+        "pvp",
+        "PvP High Scores (Players)",
+        "Tracks every enemy player you defeat with their Class, Level, Best Score, Fastest Kill & Hits Taken.",
+        "Clear PvP"
     )
     pages.Scores = pSc
 

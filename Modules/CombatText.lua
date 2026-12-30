@@ -181,6 +181,9 @@ local function isValidHostileTarget()
 end
 
 local function isOtherPlayersTarget()
+    if AIO.Readable(UnitIsPlayer("target")) == true then
+        return false
+    end
     if UnitIsTapDenied and AIO.Readable(UnitIsTapDenied("target")) == true then
         return true
     end
@@ -202,6 +205,14 @@ local function getOrCreateFight(key, name, now)
     local f = activeFights[key]
     if not f then
         if not isValidHostileTarget() then return nil end
+        local isPvP = (AIO.Readable(UnitIsPlayer("target")) == true)
+        local pvpClassName, pvpClassFile, pvpLevel
+        if isPvP then
+            local locC, fileC = UnitClass("target")
+            pvpClassName = AIO.Readable(locC)
+            pvpClassFile = AIO.Readable(fileC)
+            pvpLevel = AIO.SafeNumber(UnitLevel("target"), nil)
+        end
         f = {
             key = key,
             name = name or key,
@@ -214,6 +225,10 @@ local function getOrCreateFight(key, name, now)
             peakRankIdx = math.max(1, comboState.rankIdx or 0),
             recorded = false,
             hits = 0,
+            isPvP = isPvP,
+            pvpClass = pvpClassFile,
+            pvpClassName = pvpClassName,
+            pvpLevel = pvpLevel,
         }
         activeFights[key] = f
         if AIO.Scoring then
@@ -514,7 +529,14 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     local totalFoes = math.max(#pullMobs, combatKills + (isKill and 1 or 0))
     local isMulti = (totalFoes >= 2)
     local inGroup = isPlayerInGroup()
-    local boardMode = inGroup and (isMulti and "group_multi" or "group_single") or (isMulti and "multi" or "single")
+    local boardMode
+    if fight.isPvP then
+        boardMode = "pvp"
+    elseif inGroup then
+        boardMode = isMulti and "group_multi" or "group_single"
+    else
+        boardMode = isMulti and "multi" or "single"
+    end
     local sb = AIO:GetScoreboard(boardMode)
     local prevBest = (sb[name] and sb[name].bestScore) or 0
 
@@ -546,7 +568,12 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     if multiBonus > 0 then mParts[#mParts + 1] = "+" .. multiBonus end
     local modLine = table.concat(mParts, "  ")
 
-    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, boardMode, totalFoes, isMulti and pullMobs or nil)
+    local pvpInfo = fight.isPvP and {
+        classFile = fight.pvpClass,
+        className = fight.pvpClassName,
+        level = fight.pvpLevel,
+    } or nil
+    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, boardMode, totalFoes, (isMulti and not fight.isPvP) and pullMobs or nil, pvpInfo)
     if isKill then
         AIO.LastKilledEnemyName = name
         AIO.LastKilledBoardMode = boardMode
@@ -559,7 +586,10 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
         showStageClearTally(name, finalScore, peakRank, paceLine, modLine, multiTag or (not isKill and "* COMBAT RECAP *" or nil), prevBest, isKill and isNewRecord)
         if isKill and isNewRecord then
             local recTag
-            if boardMode == "group_multi" then
+            if boardMode == "pvp" then
+                local lvlStr = (fight.pvpLevel and fight.pvpLevel > 0) and ("Lv." .. fight.pvpLevel .. " ") or ""
+                recTag = "* NEW PvP HIGH SCORE (" .. lvlStr .. (fight.pvpClassName or "Player") .. ") *"
+            elseif boardMode == "group_multi" then
                 recTag = "* NEW GROUP MULTI HIGH SCORE (x" .. totalFoes .. ") *"
             elseif boardMode == "group_single" then
                 recTag = "* NEW GROUP HIGH SCORE *"

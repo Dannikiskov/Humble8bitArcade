@@ -158,6 +158,9 @@ function AIO:InitDatabase()
     if type(Humble8BitArcadeDB.groupMultiScoreboard) ~= "table" then
         Humble8BitArcadeDB.groupMultiScoreboard = {}
     end
+    if type(Humble8BitArcadeDB.pvpScoreboard) ~= "table" then
+        Humble8BitArcadeDB.pvpScoreboard = {}
+    end
     AIO.db = Humble8BitArcadeDB.profiles[pname]
     AIO.charDB = Humble8BitArcadeCharDB
 end
@@ -167,6 +170,7 @@ local SCOREBOARD_KEYS = {
     multi        = "multiScoreboard",
     group_single = "groupScoreboard",
     group_multi  = "groupMultiScoreboard",
+    pvp          = "pvpScoreboard",
 }
 
 function AIO:GetScoreboard(mode)
@@ -176,7 +180,7 @@ function AIO:GetScoreboard(mode)
     return Humble8BitArcadeDB[dbKey]
 end
 
-function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken, modeOrIsMulti, foeCount, pullMobs)
+function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, hitsTaken, modeOrIsMulti, foeCount, pullMobs, pvpInfo)
     if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false end
     score = math.floor(tonumber(score) or 0)
     if score <= 0 then return false end
@@ -188,6 +192,7 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
         mode = (modeOrIsMulti == true) and "multi" or "single"
     end
     local isMulti = (mode == "multi" or mode == "group_multi")
+    local isPvP = (mode == "pvp")
 
     local hits = (type(hitsTaken) == "number") and math.max(0, math.floor(hitsTaken)) or nil
     local cleanDur = (type(durationSec) == "number" and durationSec >= 0) and math.max(0.1, durationSec) or nil
@@ -215,6 +220,9 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
             maxFoes = isMulti and foes or nil,
             bestPullMobs = mobsCopy,
             lastPullMobs = mobsCopy,
+            pvpClass = isPvP and pvpInfo and pvpInfo.classFile or nil,
+            pvpClassName = isPvP and pvpInfo and pvpInfo.className or nil,
+            pvpLevel = isPvP and pvpInfo and pvpInfo.level or nil,
             lastScore = score,
             lastDate = date and date("%m/%d") or "",
         }
@@ -228,6 +236,11 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
             isNewRecord = true
         elseif mobsCopy and not entry.bestPullMobs then
             entry.bestPullMobs = mobsCopy
+        end
+        if isPvP and pvpInfo then
+            if pvpInfo.classFile then entry.pvpClass = pvpInfo.classFile end
+            if pvpInfo.className then entry.pvpClassName = pvpInfo.className end
+            if pvpInfo.level ~= nil then entry.pvpLevel = pvpInfo.level end
         end
         if mobsCopy then entry.lastPullMobs = mobsCopy end
         if isMulti and foes > (entry.maxFoes or 0) then

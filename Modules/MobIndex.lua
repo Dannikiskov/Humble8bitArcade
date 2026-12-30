@@ -18,22 +18,24 @@ local function appendMobHighScoreToTooltip(tooltip)
     if not unit and AIO.Readable(UnitExists("mouseover")) == true then
         unit = "mouseover"
     end
-    if not unit or AIO.Readable(UnitIsPlayer(unit)) == true then return end
+    if not unit then return end
+    local isPlayer = (AIO.Readable(UnitIsPlayer(unit)) == true)
+    if isPlayer and UnitCanAttack and AIO.Readable(UnitCanAttack("player", unit)) ~= true then return end
 
     local mobName = AIO.Readable(UnitName(unit))
     if not mobName or mobName == "" then return end
 
-    -- Only show Solo (1v1) high score in enemy tooltips
-    local sbSolo = AIO:GetScoreboard("single")
-    local solo = sbSolo and sbSolo[mobName]
-    if not solo or (solo.bestScore or 0) <= 0 then return end
+    -- NPCs: show Solo (1v1) high score only. Enemy players: show PvP high score if fought before.
+    local sb = AIO:GetScoreboard(isPlayer and "pvp" or "single")
+    local entry = sb and sb[mobName]
+    if not entry or (entry.bestScore or 0) <= 0 then return end
 
-    local rank = solo.bestRank or "C"
+    local rank = entry.bestRank or "C"
     local rc = AIO:GetRankColor(rank)
     tooltipMarked[tooltip] = true
     pcall(tooltip.AddDoubleLine, tooltip,
-        "H8A HS",
-        string.format("%s (%s)", AIO:FormatScore(solo.bestScore), rank),
+        isPlayer and "H8A PvP" or "H8A HS",
+        string.format("%s (%s)", AIO:FormatScore(entry.bestScore), rank),
         rc[1], rc[2], rc[3],
         rc[1], rc[2], rc[3]
     )
