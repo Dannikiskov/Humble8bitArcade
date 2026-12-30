@@ -119,14 +119,15 @@ local function getBlitzMultiplier(elapsed)
     else return 0.85, nil end
 end
 
-local function computeLiveScoreAndMod(fight, now)
+local function computeLiveScoreAndMod(fight, now, extraBonus)
     local refTime = (fight and fight.endTime) or now
     local elapsed = (fight and fight.startTime and fight.startTime > 0) and math.max(0.1, refTime - fight.startTime) or 2.0
     local rawPts = (fight and fight.rawPoints) or comboState.rawPoints or 0
     local paceBase = (rawPts / math.max(2.0, elapsed)) * 10
 
     local rankIdx = math.max(1, (fight and fight.peakRankIdx) or comboState.rankIdx or 1)
-    local rankMult = (COMBO_RANKS[rankIdx] and COMBO_RANKS[rankIdx].mult) or 1.0
+    local rankDef = COMBO_RANKS[rankIdx] or COMBO_RANKS[1]
+    local rankMult = rankDef.mult or 1.0
     local blitzMult, blitzTag = getBlitzMultiplier(elapsed)
 
     -- No-Hit kiting modifier applies to ranged/kiting Beta classes (Mage/Hunter/Priest), NOT melee Rogues or Drain-Tank Warlocks.
@@ -151,8 +152,23 @@ local function computeLiveScoreAndMod(fight, now)
     local nFoes = countActiveEnemies()
     local crowdMult = (nFoes >= 3) and 1.50 or ((nFoes == 2) and 1.25 or 1.0)
 
-    local totalMod = rankMult * blitzMult * cleanMult * classMult * crowdMult
-    local score = math.floor(paceBase * totalMod + 0.5)
+    local perfMod = blitzMult * cleanMult * classMult * crowdMult
+    local totalMod = rankMult * perfMod
+    local perfScore = (paceBase * perfMod) + (extraBonus or 0)
+
+    -- Strictly monotonic Rank-Normalized Score Bands so C < B < A < S < SS ALWAYS holds!
+    -- C: 1..2,499 | B: 2,500..4,999 | A: 5,000..7,499 | S: 7,500..9,999 | SS: 10,000+ (uncapped)
+    local score
+    local bandMin = rankDef.minScore or 0
+    local bandMax = rankDef.maxScore
+    if bandMax then
+        local u = (perfScore > 0) and (perfScore / (perfScore + 2200)) or 0
+        score = bandMin + math.floor(u * (bandMax - bandMin) + 0.5)
+        if perfScore > 0 and score < math.max(1, bandMin) then score = math.max(1, bandMin) end
+        if score > bandMax then score = bandMax end
+    else
+        score = bandMin + math.floor(perfScore + 0.5)
+    end
     return score, totalMod, blitzMult, blitzTag, cleanMult, cleanTag, rankMult, classMult, classTag
 end
 
@@ -489,8 +505,6 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
     local peakIdx = math.max(1, fight.peakRankIdx or comboState.rankIdx or 1)
     local peakRank = COMBO_RANKS[peakIdx] and COMBO_RANKS[peakIdx].grade or "C"
     local dur = (fight.startTime and fight.startTime > 0) and math.max(0.1, endTime - fight.startTime) or nil
-    local finalScore, totalMod, blitzMult, blitzTag, cleanMult, cleanTag, rankMult, classMult, classTag = computeLiveScoreAndMod(fight, endTime)
-    local paceBase = math.floor(((fight.rawPoints or 0) / math.max(2.0, dur or 2.0)) * 10 + 0.5)
     local multiBonus, multiTag = 0, nil
     if isKill then
         combatKills = combatKills + 1
@@ -503,8 +517,9 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
         elseif isMulti then
             multiTag = string.format("MULTI PULL (x%d)", totalFoes)
         end
-        finalScore = finalScore + multiBonus
     end
+    local finalScore, totalMod, blitzMult, blitzTag, cleanMult, cleanTag, rankMult, classMult, classTag = computeLiveScoreAndMod(fight, endTime, multiBonus)
+    local paceBase = math.floor(((fight.rawPoints or 0) / math.max(2.0, dur or 2.0)) * 10 + 0.5)
 
     local paceLine = string.format("BASE %s x%.1f (%.1fs)", formatArcadeScore(paceBase), totalMod, math.max(0.1, dur or 0.1))
     local mParts = {}

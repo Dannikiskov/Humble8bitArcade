@@ -4,11 +4,11 @@ local _, AIO = ...
 -- Single Source of Truth: Arcade Ranks, Colors, Quality Colors & Class Specs
 -------------------------------------------------------------------------------
 AIO.COMBO_RANKS = {
-    { minHeat =  1.5, maxHeat =  9.0, grade = "C",  tag = "WARM",     r = 0.96, g = 0.94, b = 0.86, decay = 1.15, mult = 1.0 },
-    { minHeat =  9.0, maxHeat = 19.0, grade = "B",  tag = "CHAIN!",   r = 1.00, g = 0.86, b = 0.22, decay = 1.90, mult = 1.5 },
-    { minHeat = 19.0, maxHeat = 32.0, grade = "A",  tag = "FIERCE!",  r = 1.00, g = 0.56, b = 0.14, decay = 2.85, mult = 2.0 },
-    { minHeat = 32.0, maxHeat = 48.0, grade = "S",  tag = "SAVAGE!",  r = 1.00, g = 0.26, b = 0.18, decay = 4.10, mult = 3.0 },
-    { minHeat = 48.0, maxHeat = 60.0, grade = "SS", tag = "GODLIKE!", r = 1.00, g = 0.92, b = 0.34, decay = 5.60, mult = 5.0 },
+    { minHeat =  1.5, maxHeat =  9.0, grade = "C",  tag = "WARM",     r = 0.96, g = 0.94, b = 0.86, decay = 1.15, mult = 1.0, minScore =     0, maxScore = 2499 },
+    { minHeat =  9.0, maxHeat = 19.0, grade = "B",  tag = "CHAIN!",   r = 1.00, g = 0.86, b = 0.22, decay = 1.90, mult = 1.5, minScore =  2500, maxScore = 4999 },
+    { minHeat = 19.0, maxHeat = 32.0, grade = "A",  tag = "FIERCE!",  r = 1.00, g = 0.56, b = 0.14, decay = 2.85, mult = 2.0, minScore =  5000, maxScore = 7499 },
+    { minHeat = 32.0, maxHeat = 48.0, grade = "S",  tag = "SAVAGE!",  r = 1.00, g = 0.26, b = 0.18, decay = 4.10, mult = 3.0, minScore =  7500, maxScore = 9999 },
+    { minHeat = 48.0, maxHeat = 60.0, grade = "SS", tag = "GODLIKE!", r = 1.00, g = 0.92, b = 0.34, decay = 5.60, mult = 5.0, minScore = 10000, maxScore = nil  },
 }
 
 AIO.RANK_COLORS = {}
