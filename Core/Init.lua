@@ -2,7 +2,7 @@ local addonName, AIO = ...
 _G.Humble8BitArcade = AIO
 
 AIO.Name = addonName
-AIO.Version = "1.0.0"
+AIO.Version = "1.0.1"
 AIO.MediaPath = "Interface\\AddOns\\" .. addonName .. "\\Media\\"
 
 local _, _, _, buildInterface = GetBuildInfo()
