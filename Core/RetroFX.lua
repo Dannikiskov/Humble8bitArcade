@@ -31,6 +31,37 @@ function FX:IsEnabled(subKey)
     return true
 end
 
+-------------------------------------------------------------------------------
+-- Optional 8-Bit Chiptune SFX Pack (OFF by default)
+-------------------------------------------------------------------------------
+local SFX_FILES = {
+    rank_up    = "Interface\\AddOns\\Humble8BitArcade\\Media\\SFX\\rank_up.wav",
+    high_score = "Interface\\AddOns\\Humble8BitArcade\\Media\\SFX\\high_score.wav",
+    finisher   = "Interface\\AddOns\\Humble8BitArcade\\Media\\SFX\\finisher.wav",
+    revenge    = "Interface\\AddOns\\Humble8BitArcade\\Media\\SFX\\revenge.wav",
+    bounty     = "Interface\\AddOns\\Humble8BitArcade\\Media\\SFX\\bounty.wav",
+    victory    = "Interface\\AddOns\\Humble8BitArcade\\Media\\SFX\\victory.wav",
+    defeat     = "Interface\\AddOns\\Humble8BitArcade\\Media\\SFX\\defeat.wav",
+}
+local sfxLastPlayed = {}
+
+function FX:PlaySFX(key, force)
+    local path = key and SFX_FILES[key]
+    if not path or not PlaySoundFile then return false end
+    local tbl = AIO.db and AIO.db.fx
+    if (not force) and not (tbl and tbl.sfxEnabled == true) then
+        return false
+    end
+    local now = GetTime()
+    if (not force) and sfxLastPlayed[key] and (now - sfxLastPlayed[key]) < 0.12 then
+        return false
+    end
+    sfxLastPlayed[key] = now
+    local channel = (tbl and tbl.sfxChannel) or "SFX"
+    pcall(PlaySoundFile, path, channel)
+    return true
+end
+
 function FX:ClearCombatFX(playerFrame)
     -- Immediately clear any active bursts, cooldown overlays & combo flames when leaving combat
     for i = #activeBursts, 1, -1 do

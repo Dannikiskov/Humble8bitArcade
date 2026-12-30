@@ -53,6 +53,8 @@ local activeFights = {} -- Per-mob GUID combat table so tab-swapping never wipes
 local combatKills = 0   -- Kills chained in the current combat pull for Multi-K.O. bonus!
 local combatXPGained = false
 local playerDiedInCombat = false
+local pvpLossRecordedThisCombat = false
+local lastBountyAlert = {}
 local lastEndBannerTime = 0
 local lastEndBannerType = nil -- "defeat" | "victory" | "draw"
 
@@ -231,6 +233,12 @@ local function getOrCreateFight(key, name, now)
             pvpLevel = pvpLevel,
         }
         activeFights[key] = f
+        if isPvP and AIO:IsPvPRival(f.name) then
+            f.isRevenge = true
+            if AIO.Scoring then
+                AIO.Scoring:GrantBonus(f, 1.25, "REVENGE", scoringAPI, { 1.00, 0.28, 0.22 })
+            end
+        end
         if AIO.Scoring then
             AIO.Scoring:OnFightCreated(f, tNow, scoringAPI)
         end
@@ -573,7 +581,7 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
         className = fight.pvpClassName,
         level = fight.pvpLevel,
     } or nil
-    local isNewRecord = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, boardMode, totalFoes, (isMulti and not fight.isPvP) and pullMobs or nil, pvpInfo)
+    local isNewRecord, _, wasRevenge = AIO:RecordEnemyScore(name, finalScore, peakRank, dur, isKill, fight.hitsTaken or 0, boardMode, totalFoes, (isMulti and not fight.isPvP) and pullMobs or nil, pvpInfo)
     if isKill then
         AIO.LastKilledEnemyName = name
         AIO.LastKilledBoardMode = boardMode
@@ -583,7 +591,16 @@ local function finalizeFightEntry(fight, isKill, forceRecap)
         pauseLiveComboHUD()
     end
     if isKill or forceRecap then
-        showStageClearTally(name, finalScore, peakRank, paceLine, modLine, multiTag or (not isKill and "* COMBAT RECAP *" or nil), prevBest, isKill and isNewRecord)
+        local bannerTag = (isKill and wasRevenge) and "* REVENGE! *" or (multiTag or (not isKill and "* COMBAT RECAP *" or nil))
+        showStageClearTally(name, finalScore, peakRank, paceLine, modLine, bannerTag, prevBest, isKill and isNewRecord)
+        if isKill and wasRevenge then
+            local rp = (AIO.db.general.rpHeraldry ~= false)
+            CT:ShowBanner(rp and ">> REVENGE! <<" or "REVENGE!", 1.00, 0.30, 0.22, true)
+            if AIO.FX and AIO.FX.PlaySFX then AIO.FX:PlaySFX("revenge") end
+            AIO:Print("|cFFFF4A38* REVENGE! *|r Defeated Rival |cFFFFFFFF" .. name .. "|r (|cFF44FF88" .. formatArcadeScore(finalScore) .. "|r, Rank " .. peakRank .. ")!")
+        elseif isKill and isNewRecord and AIO.FX and AIO.FX.PlaySFX then
+            AIO.FX:PlaySFX("high_score")
+        end
         if isKill and isNewRecord then
             local recTag
             if boardMode == "pvp" then
@@ -649,6 +666,7 @@ local function refreshComboVisual(now, rankedUp, isFinisherBonus)
         gFS:SetTextColor(rankedUp and 1 or rank.r, rankedUp and 1 or rank.g, rankedUp and 1 or rank.b, 1)
         gFS:SetText((newIdx >= 5) and ("* " .. rank.grade .. " *") or ("RANK " .. rank.grade))
         if rankedUp then
+            if AIO.FX and AIO.FX.PlaySFX then AIO.FX:PlaySFX("rank_up") end
             local rTok = (gFS._rankPopTok or 0) + 1
             gFS._rankPopTok = rTok
             C_Timer.After(0.07, function()
@@ -975,6 +993,7 @@ function CT:Init()
         resetRaceState()
         combatXPGained = false
         playerDiedInCombat = false
+        pvpLossRecordedThisCombat = false
         lastEndBannerTime = 0
         lastEndBannerType = nil
         local msg = (AIO.db.general.rpHeraldry ~= false) and ">> COMBAT! <<" or "COMBAT"
@@ -994,16 +1013,60 @@ function CT:Init()
     AIO:RegisterEvent("PLAYER_DEAD", function()
         if not AIO.db.combatText.enabled then return end
         playerDiedInCombat = true
+        -- Record a PvP Loss & mark Rival if we died while fighting an enemy player!
+        if not pvpLossRecordedThisCombat then
+            local killerName, killerInfo
+            if AIO.Readable(UnitExists("target")) == true
+               and AIO.Readable(UnitIsPlayer("target")) == true
+               and UnitCanAttack and AIO.Readable(UnitCanAttack("player", "target")) == true then
+                killerName = AIO.Readable(UnitName("target"))
+                local locC, fileC = UnitClass("target")
+                killerInfo = {
+                    classFile = AIO.Readable(fileC),
+                    className = AIO.Readable(locC),
+                    level = AIO.SafeNumber(UnitLevel("target"), nil),
+                }
+            else
+                local latestT = -1
+                for _, f in pairs(activeFights) do
+                    if f.isPvP and (f.lastHitTime or f.startTime or 0) > latestT then
+                        latestT = f.lastHitTime or f.startTime or 0
+                        killerName = f.name
+                        killerInfo = { classFile = f.pvpClass, className = f.pvpClassName, level = f.pvpLevel }
+                    end
+                end
+            end
+            if killerName and killerName ~= "" then
+                pvpLossRecordedThisCombat = true
+                AIO:RecordPvPLoss(killerName, killerInfo)
+                local lvlStr = (killerInfo and killerInfo.level and killerInfo.level > 0) and ("Lv." .. killerInfo.level .. " ") or ""
+                AIO:Print("|cFFFF4A38* RIVAL MARKED! *|r |cFFFFFFFF" .. killerName .. "|r (" .. lvlStr .. (killerInfo and killerInfo.className or "Player") .. ") - Beat them for |cFFFFD63DREVENGE x1.25|r!")
+            end
+        end
         if (GetTime() - lastEndBannerTime) < 1.2 and lastEndBannerType ~= "defeat" then
             lastEndBannerType = "defeat"
             local p = AIO.Theme:Get()
             local msg = (AIO.db.general.rpHeraldry ~= false) and ">> DEFEAT! <<" or "DEFEAT"
             CT:ShowBanner(msg, p.danger[1], p.danger[2], p.danger[3])
+            if AIO.FX and AIO.FX.PlaySFX then AIO.FX:PlaySFX("defeat") end
         end
     end)
     AIO:RegisterEvent("PLAYER_TARGET_CHANGED", function()
         if not AIO.db.combatText.enabled then return end
         local key, tn = getCurrentTargetKeyAndName()
+        -- Alert when targeting a hostile PvP Rival (BOUNTY!)
+        if tn and isValidHostileTarget() and AIO.Readable(UnitIsPlayer("target")) == true then
+            local isRival = AIO:IsPvPRival(tn)
+            if isRival then
+                local now = GetTime()
+                if not lastBountyAlert[tn] or (now - lastBountyAlert[tn]) > 30.0 then
+                    lastBountyAlert[tn] = now
+                    local rp = (AIO.db.general.rpHeraldry ~= false)
+                    CT:ShowBanner(rp and (">> BOUNTY! " .. tn .. " <<") or ("BOUNTY: " .. tn), 1.00, 0.34, 0.22)
+                    if AIO.FX and AIO.FX.PlaySFX then AIO.FX:PlaySFX("bounty") end
+                end
+            end
+        end
         if key and AIO.Readable(UnitAffectingCombat("player")) == true and AIO.Readable(UnitIsDeadOrGhost("target")) ~= true and not isOtherPlayersTarget() then
             local fight = getOrCreateFight(key, tn, GetTime())
             if fight then
@@ -1047,9 +1110,11 @@ function CT:Init()
         if playerDead then
             lastEndBannerType = "defeat"
             CT:ShowBanner(rp and ">> DEFEAT! <<" or "DEFEAT", p.danger[1], p.danger[2], p.danger[3])
+            if AIO.FX and AIO.FX.PlaySFX then AIO.FX:PlaySFX("defeat") end
         elseif wonFight then
             lastEndBannerType = "victory"
             CT:ShowBanner(rp and ">> VICTORY! <<" or "VICTORY", p.success[1], p.success[2], p.success[3])
+            if AIO.FX and AIO.FX.PlaySFX then AIO.FX:PlaySFX("victory") end
         else
             lastEndBannerType = "draw"
             CT:ShowBanner(rp and ">> DRAW <<" or "DRAW", 0.70, 0.72, 0.76)
@@ -1126,6 +1191,11 @@ function CT:Init()
                 elseif boost and boost.kind == "ABILITY" then
                     r, g, b = 1.00, 0.86, 0.16 -- Other offensive abilities: bright arcade yellow
                     customSz = isCrit and 26 or 20
+                elseif boost and boost.kind == "FINISHER" then
+                    r, g, b = 1.00, 0.24, 0.16 -- Cross-class signature finishers: crimson-orange
+                    customSz = isCrit and 31 or 26
+                    prefix = "* "
+                    suffix = "! *"
                 elseif boost and boost.kind == "EVIS" then
                     local cp = boost.cp or 1
                     r, g, b = 1.0, (cp >= 4) and 0.22 or 0.42, 0.16
@@ -1134,8 +1204,9 @@ function CT:Init()
                     suffix = (cp >= 4) and "! *" or "!"
                 end
 
+                local isBigHit = isCrit or (boost and (boost.kind == "FINISHER" or (boost.kind == "EVIS" and (boost.cp or 1) >= 4)))
                 if AIO.IsSecret(amount) then
-                    spawnRaceDrop("RIGHT", amount, r, g, b, isCrit or (boost and boost.kind == "EVIS" and (boost.cp or 1) >= 4), true, false, customSz)
+                    spawnRaceDrop("RIGHT", amount, r, g, b, isBigHit, true, false, customSz)
                 elseif type(amount) == "number" and amount > 0 then
                     raceState.outTotal = raceState.outTotal + amount
                     local core = AIO:FormatNumber(amount)
@@ -1145,7 +1216,7 @@ function CT:Init()
                     else
                         txt = isCrit and ("* " .. core .. "! *") or core
                     end
-                    spawnRaceDrop("RIGHT", txt, r, g, b, isCrit or (boost and boost.kind == "EVIS" and (boost.cp or 1) >= 3), false, false, customSz)
+                    spawnRaceDrop("RIGHT", txt, r, g, b, isBigHit or (boost and boost.kind == "EVIS" and (boost.cp or 1) >= 3), false, false, customSz)
                 end
                 local pts = 1.0
                 local isFin = false
@@ -1159,9 +1230,20 @@ function CT:Init()
                     if scoringAPI and scoringAPI.TriggerEviscerateFX then
                         scoringAPI.TriggerEviscerateFX(cp)
                     end
-                    if cp >= 4 and scoringAPI and scoringAPI.PopMod then
-                        scoringAPI.PopMod(string.format("+%dCP FINISHER!", cp), 1.00, 0.36, 0.16)
+                    if cp >= 4 then
+                        if AIO.FX and AIO.FX.PlaySFX then AIO.FX:PlaySFX("finisher") end
+                        if scoringAPI and scoringAPI.PopMod then
+                            scoringAPI.PopMod(string.format("+%dCP FINISHER!", cp), 1.00, 0.36, 0.16)
+                        end
                     end
+                elseif boost and boost.kind == "FINISHER" then
+                    tierBump = 0.45
+                    isFin = true
+                    basePts = isCrit and 360 or 260
+                    if scoringAPI and scoringAPI.TriggerEviscerateFX then
+                        scoringAPI.TriggerEviscerateFX(5)
+                    end
+                    if AIO.FX and AIO.FX.PlaySFX then AIO.FX:PlaySFX("finisher") end
                 elseif boost and boost.kind == "SINISTER" then
                     pts = isCrit and 3.0 or 1.8
                     basePts = isCrit and 240 or 120

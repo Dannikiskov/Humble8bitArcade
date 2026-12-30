@@ -8,10 +8,25 @@ local SHATTER_SPELLS = {
 
 AIO.Scoring:RegisterClass("MAGE", {
     spec = "Frost",
-    beta = true,
+    beta = false,
     usesNoHitMod = true,
     summary = "Untouched Kiter x1.25, Frost Nova Shatter Burst x1.15",
-    ccFreeze = { ["frost nova"] = 4.0, ["polymorph"] = 6.0 },
+    ccFreeze = { ["frost nova"] = 4.0, ["polymorph"] = 6.0, ["counterspell"] = 3.0 },
+    cooldowns = {
+        ["arcane power"]     = { label = ">> ARCANE POWER! <<",    r = 0.68, g = 0.42, b = 1.00 },
+        ["presence of mind"] = { label = "** PRESENCE OF MIND! **",r = 0.42, g = 0.88, b = 1.00 },
+        ["icy veins"]        = { label = ">> ICY VEINS! <<",       r = 0.28, g = 0.90, b = 1.00 },
+        ["combustion"]       = { label = ">> COMBUSTION! <<",      r = 1.00, g = 0.42, b = 0.16 },
+        ["ice block"]        = { label = "** ICE BLOCK! **",       r = 0.56, g = 0.94, b = 1.00 },
+        ["cold snap"]        = { label = "** COLD SNAP! **",       r = 0.34, g = 0.88, b = 1.00 },
+    },
+    finishers = {
+        ["pyroblast"] = true, ["fire blast"] = true, ["cone of cold"] = true,
+    },
+    abilities = {
+        ["frostbolt"] = true, ["fireball"] = true, ["arcane missiles"] = true,
+        ["arcane explosion"] = true, ["scorch"] = true, ["blizzard"] = true,
+    },
 
     OnSpellCast = function(_, fight, sName, now, api)
         if not fight then return false end

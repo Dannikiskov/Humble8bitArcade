@@ -94,9 +94,25 @@ function Scoring:OnSpellCast(fight, sName, now, api)
     local def = self:GetClass(classFile)
     if not def then return false end
 
-    -- Shared CC Time-Freeze lookup for Beta classes (Rogue handles its own labeled CC freeze)
+    -- Shared CC Time-Freeze lookup for classes (Rogue handles its own labeled CC freeze)
     if def.ccFreeze and def.ccFreeze[sName] and api and api.TriggerCCFreeze then
         api.TriggerCCFreeze(def.ccFreeze[sName], "* CC FREEZE! *")
+    end
+
+    -- Shared Cooldown Pop lookup for cross-class signature cooldowns
+    if def.cooldowns and def.cooldowns[sName] and api and api.TriggerCooldownPop then
+        local cd = def.cooldowns[sName]
+        api.TriggerCooldownPop(cd.label, cd.r, cd.g, cd.b)
+        if api.AddScore then api.AddScore(1.5, false, nil, 220) end
+    end
+
+    -- Shared Finisher & Ability color/FX tagging (crimson-orange finishers, yellow abilities)
+    if api and api.SetPendingAbility then
+        if def.finishers and def.finishers[sName] then
+            api.SetPendingAbility("FINISHER", nil, 0.85)
+        elseif def.abilities and def.abilities[sName] then
+            api.SetPendingAbility("ABILITY", nil, 0.65)
+        end
     end
 
     if type(def.OnSpellCast) == "function" then

@@ -28,6 +28,8 @@ AIO.Defaults = {
         targetBlink     = true,
         typewriter      = true,
         menuPop         = true,
+        sfxEnabled      = false, -- Optional 8-Bit Chiptune SFX Pack (OFF by default)
+        sfxChannel      = "SFX",
     },
     unitFrames = {
         enabled = true,
@@ -208,12 +210,16 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
     local sb = self:GetScoreboard(mode)
     local entry = sb[enemyName]
     local isNewRecord = false
+    local wasRevenge = false
     if not entry then
         entry = {
             name = enemyName,
             bestScore = score,
             bestRank = peakRank or "C",
             kills = isKill and 1 or 0,
+            losses = isPvP and 0 or nil,
+            rival = isPvP and false or nil,
+            revengeKills = isPvP and 0 or nil,
             fastestSec = (isKill and cleanDur) or nil,
             minHitsTaken = (isKill and hits) or nil,
             maxHitsTaken = hits,
@@ -251,6 +257,11 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
         end
         if isKill then
             entry.kills = (entry.kills or 0) + 1
+            if isPvP and entry.rival then
+                entry.rival = false
+                entry.revengeKills = (entry.revengeKills or 0) + 1
+                wasRevenge = true
+            end
             if cleanDur and (not entry.fastestSec or cleanDur < entry.fastestSec) then
                 entry.fastestSec = cleanDur
             end
@@ -262,7 +273,48 @@ function AIO:RecordEnemyScore(enemyName, score, peakRank, durationSec, isKill, h
         entry.lastDate = date and date("%m/%d") or ""
     end
     AIO:FireCallback("SCOREBOARD_UPDATED")
-    return isNewRecord, entry
+    return isNewRecord, entry, wasRevenge
+end
+
+function AIO:RecordPvPLoss(enemyName, pvpInfo)
+    if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return nil end
+    local sb = self:GetScoreboard("pvp")
+    local entry = sb[enemyName]
+    if not entry then
+        entry = {
+            name = enemyName,
+            bestScore = 0,
+            bestRank = "-",
+            kills = 0,
+            losses = 1,
+            rival = true,
+            revengeKills = 0,
+            pvpClass = pvpInfo and pvpInfo.classFile or nil,
+            pvpClassName = pvpInfo and pvpInfo.className or nil,
+            pvpLevel = pvpInfo and pvpInfo.level or nil,
+            lastScore = 0,
+            lastDate = date and date("%m/%d") or "",
+        }
+        sb[enemyName] = entry
+    else
+        entry.losses = (entry.losses or 0) + 1
+        entry.rival = true
+        if pvpInfo then
+            if pvpInfo.classFile then entry.pvpClass = pvpInfo.classFile end
+            if pvpInfo.className then entry.pvpClassName = pvpInfo.className end
+            if pvpInfo.level ~= nil then entry.pvpLevel = pvpInfo.level end
+        end
+        entry.lastDate = date and date("%m/%d") or ""
+    end
+    AIO:FireCallback("SCOREBOARD_UPDATED")
+    return entry
+end
+
+function AIO:IsPvPRival(enemyName)
+    if not enemyName or enemyName == "" or AIO.IsSecret(enemyName) then return false, nil end
+    local sb = self:GetScoreboard("pvp")
+    local entry = sb and sb[enemyName]
+    return (entry and entry.rival == true) or false, entry
 end
 
 function AIO:RecordEnemyLoot(enemyName, itemName, itemLink, copperVal, quality, modeOrIsMulti)

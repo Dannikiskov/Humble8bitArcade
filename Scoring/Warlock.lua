@@ -8,10 +8,22 @@ local AFFLICTION_DOTS = {
 
 AIO.Scoring:RegisterClass("WARLOCK", {
     spec = "Affliction (Drain)",
-    beta = true,
+    beta = false,
     usesNoHitMod = false, -- Drain Tanking facetanks mobs!
     summary = "2-3 DoT Stack x1.10-1.20, Drain Life + Life Tap x1.10",
-    ccFreeze = { ["fear"] = 5.0 },
+    ccFreeze = { ["fear"] = 5.0, ["howl of terror"] = 5.0, ["death coil"] = 3.0 },
+    cooldowns = {
+        ["amplify curse"]  = { label = "** AMPLIFY CURSE! **",  r = 0.78, g = 0.36, b = 1.00 },
+        ["fel domination"] = { label = "** FEL DOMINATION! **", r = 0.42, g = 0.96, b = 0.48 },
+        ["death coil"]     = { label = ">> DEATH COIL! <<",     r = 0.36, g = 0.96, b = 0.56 },
+    },
+    finishers = {
+        ["shadowburn"] = true, ["soul fire"] = true, ["conflagrate"] = true,
+    },
+    abilities = {
+        ["shadow bolt"] = true, ["searing pain"] = true, ["immolate"] = true,
+        ["drain life"] = true, ["drain soul"] = true, ["incinerate"] = true,
+    },
 
     OnSpellCast = function(_, fight, sName, _, api)
         if not fight then return false end

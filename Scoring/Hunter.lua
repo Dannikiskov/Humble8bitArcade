@@ -4,10 +4,23 @@ if not AIO.Scoring then return end
 -- BETA: HUNTER (Beast Mastery — Wowhead Classic #1 Leveling Spec)
 AIO.Scoring:RegisterClass("HUNTER", {
     spec = "Beast Mastery",
-    beta = true,
+    beta = false,
     usesNoHitMod = true,
     summary = "Untouched Sniper x1.25, Mark+Sting x1.10, Bestial Wrath x1.15",
-    ccFreeze = { ["intimidation"] = 3.0, ["freezing trap"] = 6.0 },
+    ccFreeze = { ["intimidation"] = 3.0, ["freezing trap"] = 6.0, ["scatter shot"] = 4.0 },
+    cooldowns = {
+        ["bestial wrath"] = { label = ">> BESTIAL WRATH! <<", r = 1.00, g = 0.36, b = 0.16 },
+        ["rapid fire"]    = { label = ">> RAPID FIRE! <<",    r = 1.00, g = 0.84, b = 0.22 },
+        ["deterrence"]    = { label = "** DETERRENCE! **",    r = 0.42, g = 0.94, b = 0.48 },
+        ["readiness"]     = { label = "** READINESS! **",     r = 0.56, g = 0.96, b = 0.42 },
+    },
+    finishers = {
+        ["aimed shot"] = true, ["kill shot"] = true,
+    },
+    abilities = {
+        ["multi-shot"] = true, ["arcane shot"] = true, ["raptor strike"] = true,
+        ["mongoose bite"] = true, ["serpent sting"] = true,
+    },
 
     OnSpellCast = function(_, fight, sName, now, api)
         if not fight then return false end

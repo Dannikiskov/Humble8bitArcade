@@ -9,10 +9,24 @@ local RAGE_SPENDERS = {
 
 AIO.Scoring:RegisterClass("WARRIOR", {
     spec = "Arms (2H)",
-    beta = true,
+    beta = false,
     usesNoHitMod = false,
     summary = "Rage Spenders x1.15, Execute x1.15, Sweeping Cleave x1.15",
-    ccFreeze = { ["intimidating shout"] = 5.0 },
+    ccFreeze = { ["intimidating shout"] = 5.0, ["concussion blow"] = 4.0 },
+    cooldowns = {
+        ["recklessness"]     = { label = ">> RECKLESSNESS! <<",    r = 1.00, g = 0.24, b = 0.18 },
+        ["death wish"]       = { label = ">> DEATH WISH! <<",      r = 1.00, g = 0.30, b = 0.18 },
+        ["retaliation"]      = { label = "** RETALIATION! **",     r = 1.00, g = 0.72, b = 0.20 },
+        ["sweeping strikes"] = { label = ">> SWEEPING STRIKES! <<",r = 1.00, g = 0.64, b = 0.16 },
+        ["berserker rage"]   = { label = ">> BERSERKER RAGE! <<",  r = 1.00, g = 0.42, b = 0.22 },
+    },
+    finishers = {
+        ["execute"] = true, ["mortal strike"] = true, ["bloodthirst"] = true,
+    },
+    abilities = {
+        ["whirlwind"] = true, ["overpower"] = true, ["heroic strike"] = true,
+        ["cleave"] = true, ["slam"] = true, ["revenge"] = true, ["shield slam"] = true,
+    },
 
     OnSpellCast = function(_, fight, sName, now, api)
         if not fight then return false end

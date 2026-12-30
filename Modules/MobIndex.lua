@@ -25,20 +25,49 @@ local function appendMobHighScoreToTooltip(tooltip)
     local mobName = AIO.Readable(UnitName(unit))
     if not mobName or mobName == "" then return end
 
-    -- NPCs: show Solo (1v1) high score only. Enemy players: show PvP high score if fought before.
+    -- NPCs: show Solo (1v1) high score only. Enemy players: show PvP high score + W-L (+ BOUNTY if Rival).
     local sb = AIO:GetScoreboard(isPlayer and "pvp" or "single")
     local entry = sb and sb[mobName]
-    if not entry or (entry.bestScore or 0) <= 0 then return end
+    if not entry then return end
+    if (not isPlayer) and (entry.bestScore or 0) <= 0 then return end
+    if isPlayer and (entry.bestScore or 0) <= 0 and (entry.losses or 0) <= 0 then return end
 
-    local rank = entry.bestRank or "C"
-    local rc = AIO:GetRankColor(rank)
     tooltipMarked[tooltip] = true
-    pcall(tooltip.AddDoubleLine, tooltip,
-        isPlayer and "H8A PvP" or "H8A HS",
-        string.format("%s (%s)", AIO:FormatScore(entry.bestScore), rank),
-        rc[1], rc[2], rc[3],
-        rc[1], rc[2], rc[3]
-    )
+    if isPlayer then
+        local wins = entry.kills or 0
+        local losses = entry.losses or 0
+        local rightTxt
+        if (entry.bestScore or 0) > 0 then
+            rightTxt = string.format("%s (%s)  %dW-%dL", AIO:FormatScore(entry.bestScore), entry.bestRank or "C", wins, losses)
+        else
+            rightTxt = string.format("%dW-%dL", wins, losses)
+        end
+        if entry.rival then
+            pcall(tooltip.AddDoubleLine, tooltip,
+                "H8A PvP [BOUNTY!]",
+                rightTxt,
+                1.00, 0.28, 0.22,
+                1.00, 0.84, 0.24
+            )
+        else
+            local rc = AIO:GetRankColor(entry.bestRank or "C")
+            pcall(tooltip.AddDoubleLine, tooltip,
+                "H8A PvP",
+                rightTxt,
+                rc[1], rc[2], rc[3],
+                rc[1], rc[2], rc[3]
+            )
+        end
+    else
+        local rank = entry.bestRank or "C"
+        local rc = AIO:GetRankColor(rank)
+        pcall(tooltip.AddDoubleLine, tooltip,
+            "H8A HS",
+            string.format("%s (%s)", AIO:FormatScore(entry.bestScore), rank),
+            rc[1], rc[2], rc[3],
+            rc[1], rc[2], rc[3]
+        )
+    end
 end
 
 local function scanLootForBestDrop()

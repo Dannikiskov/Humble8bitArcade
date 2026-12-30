@@ -717,14 +717,15 @@ local function buildConfigUI()
             return fs
         end
         if isPvPBoard then
-            mkCol(hdrRow,   4,  24, "#",       "LEFT")
-            mkCol(hdrRow,  30, 128, "PLAYER",  "LEFT")
-            mkCol(hdrRow, 160,  72, "CLASS",   "LEFT")
-            mkCol(hdrRow, 234,  34, "LVL",     "CENTER")
-            mkCol(hdrRow, 270,  66, "SCORE",   "RIGHT")
-            mkCol(hdrRow, 338,  32, "RNK",     "CENTER")
-            mkCol(hdrRow, 372,  48, "FAST",    "RIGHT")
-            mkCol(hdrRow, 424,  48, "HITS",    "RIGHT")
+            mkCol(hdrRow,   4,  22, "#",       "LEFT")
+            mkCol(hdrRow,  28, 114, "PLAYER",  "LEFT")
+            mkCol(hdrRow, 144,  66, "CLASS",   "LEFT")
+            mkCol(hdrRow, 212,  30, "LVL",     "CENTER")
+            mkCol(hdrRow, 244,  44, "W-L",     "CENTER")
+            mkCol(hdrRow, 290,  62, "SCORE",   "RIGHT")
+            mkCol(hdrRow, 354,  30, "RNK",     "CENTER")
+            mkCol(hdrRow, 386,  46, "FAST",    "RIGHT")
+            mkCol(hdrRow, 434,  42, "HITS",    "RIGHT")
         else
             mkCol(hdrRow,   4,  24, "#",        "LEFT")
             mkCol(hdrRow,  30, 140, "ENEMY",    "LEFT")
@@ -754,7 +755,7 @@ local function buildConfigUI()
             local totalKills, topScore, totalMobs = 0, 0, 0
             local q = strtrim(string.lower(mobFilter or ""))
             for name, e in pairs(sb) do
-                if type(e) == "table" and ((e.bestScore or 0) > 0 or (e.bestLootValue or 0) > 0) then
+                if type(e) == "table" and ((e.bestScore or 0) > 0 or (e.bestLootValue or 0) > 0 or (isPvPBoard and (e.losses or 0) > 0)) then
                     totalMobs = totalMobs + 1
                     totalKills = totalKills + (e.kills or 0)
                     if (e.bestScore or 0) > topScore then topScore = e.bestScore end
@@ -767,8 +768,11 @@ local function buildConfigUI()
                         list[#list + 1] = {
                             name = ename,
                             bestScore = e.bestScore or 0,
-                            bestRank = e.bestRank or "C",
+                            bestRank = e.bestRank or (isPvPBoard and (e.bestScore or 0) == 0 and "-" or "C"),
                             kills = e.kills or 0,
+                            losses = e.losses or 0,
+                            rival = e.rival == true,
+                            revengeKills = e.revengeKills or 0,
                             fastestSec = e.fastestSec,
                             minHitsTaken = e.minHitsTaken,
                             maxHitsTaken = e.maxHitsTaken,
@@ -835,14 +839,15 @@ local function buildConfigUI()
                         end)
                     end
                     if isPvPBoard then
-                        row.Num   = mkCol(row,   4,  24, "", "LEFT",   "accent")
-                        row.Name  = mkCol(row,  30, 128, "", "LEFT",   "text")
-                        row.Class = mkCol(row, 160,  72, "", "LEFT",   "text")
-                        row.Level = mkCol(row, 234,  34, "", "CENTER", "accent")
-                        row.Score = mkCol(row, 270,  66, "", "RIGHT",  "accent")
-                        row.Rank  = mkCol(row, 338,  32, "", "CENTER", "accent")
-                        row.Time  = mkCol(row, 372,  48, "", "RIGHT",  "textMuted")
-                        row.Hits  = mkCol(row, 424,  48, "", "RIGHT",  "text")
+                        row.Num   = mkCol(row,   4,  22, "", "LEFT",   "accent")
+                        row.Name  = mkCol(row,  28, 114, "", "LEFT",   "text")
+                        row.Class = mkCol(row, 144,  66, "", "LEFT",   "text")
+                        row.Level = mkCol(row, 212,  30, "", "CENTER", "accent")
+                        row.WL    = mkCol(row, 244,  44, "", "CENTER", "text")
+                        row.Score = mkCol(row, 290,  62, "", "RIGHT",  "accent")
+                        row.Rank  = mkCol(row, 354,  30, "", "CENTER", "accent")
+                        row.Time  = mkCol(row, 386,  46, "", "RIGHT",  "textMuted")
+                        row.Hits  = mkCol(row, 434,  42, "", "RIGHT",  "text")
                     else
                         row.Num   = mkCol(row,   4,  24, "", "LEFT",   "accent")
                         row.Name  = mkCol(row,  30, 140, "", "LEFT",   "text")
@@ -858,10 +863,16 @@ local function buildConfigUI()
                         GameTooltip:SetOwner(selfRow, "ANCHOR_RIGHT")
                         if isPvPBoard then
                             local cr, cg, cb = getClassColorRGB(d.pvpClass)
-                            GameTooltip:AddLine(d.name, cr, cg, cb)
+                            GameTooltip:AddLine(d.name .. (d.rival and " |cFFFF4433[BOUNTY!]|r" or ""), cr, cg, cb)
                             local lvlStr = (d.pvpLevel and d.pvpLevel > 0) and ("Level " .. tostring(d.pvpLevel)) or "Level ??"
                             GameTooltip:AddLine(lvlStr .. " " .. (d.pvpClassName or d.pvpClass or "Player"), 0.92, 0.92, 0.94)
-                            GameTooltip:AddLine("PvP K.O.s: " .. tostring(d.kills or 0), 1, 0.86, 0.30)
+                            GameTooltip:AddLine(string.format("Record: %dW - %dL", d.kills or 0, d.losses or 0), 1, 0.86, 0.30)
+                            if (d.revengeKills or 0) > 0 then
+                                GameTooltip:AddLine("Revenge Kills: " .. tostring(d.revengeKills), 1.00, 0.42, 0.24)
+                            end
+                            if d.rival then
+                                GameTooltip:AddLine("Active Rival! Defeat them for REVENGE x1.25!", 1.00, 0.30, 0.24)
+                            end
                             if d.lastDate and d.lastDate ~= "" then
                                 GameTooltip:AddLine("Last Fought: " .. tostring(d.lastDate), 0.72, 0.72, 0.76)
                             end
@@ -897,11 +908,19 @@ local function buildConfigUI()
                 else row.Num:SetTextColor(0.68, 0.66, 0.62) end
                 if isPvPBoard then
                     local cr, cg, cb = getClassColorRGB(e.pvpClass)
-                    row.Name:SetText(e.name)
+                    row.Name:SetText((e.rival and "|cFFFF4433[!]|r " or "") .. e.name)
                     row.Name:SetTextColor(cr, cg, cb)
                     row.Class:SetText(e.pvpClassName or e.pvpClass or "-")
                     row.Class:SetTextColor(cr, cg, cb)
                     row.Level:SetText((e.pvpLevel and e.pvpLevel > 0) and tostring(e.pvpLevel) or "??")
+                    row.WL:SetText(string.format("%d-%d", e.kills or 0, e.losses or 0))
+                    if e.rival then
+                        row.WL:SetTextColor(1.00, 0.30, 0.24)
+                    elseif (e.kills or 0) > (e.losses or 0) then
+                        row.WL:SetTextColor(0.32, 0.96, 0.44)
+                    else
+                        row.WL:SetTextColor(0.92, 0.86, 0.42)
+                    end
                 else
                     local displayName = (isMultiBoard and e.maxFoes and e.maxFoes >= 2)
                         and (e.name .. " |cFFFFAE3D(x" .. e.maxFoes .. ")|r")
@@ -1070,6 +1089,26 @@ local function buildConfigUI()
     y = addToggle(c2, y, "Blinking Active-Target Border", "2-color classic RPG selection blink around your Target frame.",
         function() return AIO.db.fx.targetBlink ~= false end,
         function(v) AIO.db.fx.targetBlink = v end)
+
+    y = addSectionHeader(c2, y - 6, "8-Bit Chiptune SFX Pack (Optional)", "Synthesized retro arcade sound effects for rank-ups, finishers, high scores, and PvP bounties. Off by default.")
+    y = addToggle(c2, y, "Enable 8-Bit Chiptune SFX", "Play retro chiptune sound effects on Rank Up, Finishers, New High Score, Victory/Defeat, and PvP Revenge.",
+        function() return AIO.db.fx.sfxEnabled == true end,
+        function(v) AIO.db.fx.sfxEnabled = v end)
+    y = addDropdown(c2, y, "Chiptune SFX Audio Channel", {
+        { value = "SFX",      label = "Sound Effects (SFX)" },
+        { value = "Master",   label = "Master" },
+        { value = "Dialog",   label = "Dialog" },
+        { value = "Ambience", label = "Ambience" },
+    }, function() return AIO.db.fx.sfxChannel or "SFX" end,
+       function(v) AIO.db.fx.sfxChannel = v end)
+
+    local testSfxBtn = makeUIButton(c2, "Test Chiptune SFX", 170, 26, function()
+        if AIO.FX and AIO.FX.PlaySFX then
+            AIO.FX:PlaySFX("high_score", true)
+        end
+    end)
+    testSfxBtn:SetPoint("TOPLEFT", c2, "TOPLEFT", 6, y)
+    y = y - 36
     finalizePage(sfStyleFX, y)
     pages.StyleFX = p2
 

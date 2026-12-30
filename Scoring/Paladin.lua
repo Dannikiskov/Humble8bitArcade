@@ -4,10 +4,22 @@ if not AIO.Scoring then return end
 -- BETA: PALADIN (Retribution — Wowhead Classic #1 Leveling Spec)
 AIO.Scoring:RegisterClass("PALADIN", {
     spec = "Retribution",
-    beta = true,
+    beta = false,
     usesNoHitMod = false,
     summary = "Hammer of Justice -> Judgement x1.20, Hammer of Wrath x1.15",
-    ccFreeze = { ["hammer of justice"] = 4.5 },
+    ccFreeze = { ["hammer of justice"] = 4.5, ["repentance"] = 5.0 },
+    cooldowns = {
+        ["avenging wrath"]         = { label = ">> AVENGING WRATH! <<", r = 1.00, g = 0.86, b = 0.20 },
+        ["divine shield"]          = { label = "** DIVINE SHIELD! **",  r = 1.00, g = 0.94, b = 0.48 },
+        ["blessing of protection"] = { label = "** PROTECTION! **",     r = 1.00, g = 0.88, b = 0.36 },
+        ["lay on hands"]           = { label = "** LAY ON HANDS! **",   r = 0.42, g = 1.00, b = 0.56 },
+    },
+    finishers = {
+        ["hammer of wrath"] = true, ["judgement"] = true,
+    },
+    abilities = {
+        ["consecration"] = true, ["exorcism"] = true, ["holy shock"] = true, ["crusader strike"] = true,
+    },
 
     OnSpellCast = function(_, fight, sName, now, api)
         if not fight then return false end

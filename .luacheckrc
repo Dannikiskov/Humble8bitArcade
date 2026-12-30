@@ -28,7 +28,7 @@ read_globals = {
     "RegisterUnitWatch", "UnregisterUnitWatch", "UnitFrame_OnEnter", "UnitFrame_OnLeave",
     "UnitPopup_OpenMenu", "ToggleDropDownMenu", "CompactUnitFrame_UpdateHealthColor",
     "UIParent_ManageFramePositions", "SetPortraitTexture", "SetPortraitToTexture",
-    "AbbreviateNumbers", "PlaySound", "GetTime", "GetBuildInfo", "GetRealmName",
+    "AbbreviateNumbers", "PlaySound", "PlaySoundFile", "GetTime", "GetBuildInfo", "GetRealmName",
     "GetScreenWidth", "GetScreenHeight", "GetPhysicalScreenSize", "PixelUtil",
     "InCombatLockdown", "IsShiftKeyDown", "IsStealthed", "IsResting",
     "GetComboPoints", "GetSpellInfo", "GetItemInfo", "GetNumLootItems", "GetLootSlotLink",
