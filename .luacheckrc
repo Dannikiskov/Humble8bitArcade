@@ -32,12 +32,12 @@ read_globals = {
     "GetScreenWidth", "GetScreenHeight", "GetPhysicalScreenSize", "PixelUtil",
     "InCombatLockdown", "IsShiftKeyDown", "IsStealthed", "IsResting",
     "GetComboPoints", "GetSpellInfo", "GetItemInfo", "GetNumLootItems", "GetLootSlotLink",
-    "GetQuestDifficultyColor", "SetCVar", "hooksecurefunc", "wipe", "strtrim", "tinsert", "date",
+    "GetQuestDifficultyColor", "GetCreatureDifficultyColor", "SetCVar", "hooksecurefunc", "wipe", "strtrim", "tinsert", "date",
     "issecretvalue", "issecrettable",
 
     -- WoW Unit APIs
     "UnitName", "UnitGUID", "UnitClass", "UnitHealth", "UnitHealthMax", "UnitHealthPercent",
-    "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitLevel", "UnitClassification",
+    "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitLevel", "UnitEffectiveLevel", "UnitClassification",
     "UnitReaction", "UnitIsPlayer", "UnitIsUnit", "UnitIsFriend", "UnitIsEnemy", "UnitCanAttack",
     "UnitExists", "UnitIsDeadOrGhost", "UnitIsGhost", "UnitIsConnected", "UnitIsVisible",
     "UnitIsTapDenied", "UnitIsWildBattlePet", "UnitIsBattlePetCompanion",

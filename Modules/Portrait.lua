@@ -179,7 +179,7 @@ function Portrait:Update(frame)
             chamber.LevelBadge:SetPoint("BOTTOMRIGHT", chamber, "BOTTOMRIGHT", 5 + lbX, -5 + lbY)
         end
         if chamber.LevelBadge.Text then
-            AIO.Theme:StyleDisplayFont(chamber.LevelBadge.Text, lvlSz, "OUTLINE", "accent")
+            AIO.Theme:StyleDisplayFont(chamber.LevelBadge.Text, lvlSz, "OUTLINE")
         end
         if chamber.LevelBadge.Skull then
             local skSz = math.max(14, math.floor(badgeSz * 0.62))

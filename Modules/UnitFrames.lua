@@ -917,10 +917,11 @@ function UF:UpdateIdentity(frame)
     end
 
     local cls = AIO.Readable(UnitClassification(unit)) or ""
-    local lvl = AIO.SafeNumber(UnitLevel(unit), nil)
+    local rawLvl = (UnitEffectiveLevel and AIO.SafeNumber(UnitEffectiveLevel(unit), nil)) or AIO.SafeNumber(UnitLevel(unit), nil)
+    local lvl = rawLvl
     local isBossSkull = (cls == "worldboss") or (lvl and lvl < 0)
 
-    -- Update Iconic Classic WoW Golden Level Badge on Portrait Medallion!
+    -- Update Iconic Classic WoW Level Badge on Portrait Medallion (matches Blizzard TargetFrame difficulty colors!)
     if frame.PortraitChamber and frame.PortraitChamber.LevelBadge then
         local lb = frame.PortraitChamber.LevelBadge
         if isBossSkull then
@@ -929,10 +930,40 @@ function UF:UpdateIdentity(frame)
         else
             lb.Skull:Hide()
             lb.Text:SetText((lvl and lvl > 0) and tostring(lvl) or "??")
-            if unit == "target" and lvl and lvl > 0 and GetQuestDifficultyColor then
-                local ok, dc = pcall(GetQuestDifficultyColor, lvl)
-                if ok and dc and dc.r then
-                    lb.Text:SetTextColor(dc.r, dc.g, dc.b, 1)
+            if unit == "target" and lvl and lvl > 0 then
+                if UnitCanAttack and AIO.Readable(UnitCanAttack("player", unit)) == true then
+                    local dc
+                    if GetCreatureDifficultyColor then
+                        local ok, res = pcall(GetCreatureDifficultyColor, lvl)
+                        if ok and type(res) == "table" and res.r then dc = res end
+                    end
+                    if (not dc) and GetQuestDifficultyColor then
+                        local ok, res = pcall(GetQuestDifficultyColor, lvl)
+                        if ok and type(res) == "table" and res.r then dc = res end
+                    end
+                    if dc then
+                        lb.Text:SetTextColor(dc.r, dc.g, dc.b, 1)
+                    else
+                        local pLvl = AIO.SafeNumber(UnitLevel("player"), 1) or 1
+                        local diff = lvl - pLvl
+                        local greyFloor = (pLvl <= 5) and 0
+                            or ((pLvl <= 39) and (pLvl - math.floor(pLvl / 10) - 5))
+                            or ((pLvl <= 59) and (pLvl - math.floor(pLvl / 5) - 1))
+                            or (pLvl - 9)
+                        if diff >= 5 then
+                            lb.Text:SetTextColor(1.00, 0.10, 0.10, 1) -- Red
+                        elseif diff >= 3 then
+                            lb.Text:SetTextColor(1.00, 0.50, 0.25, 1) -- Orange
+                        elseif diff >= -2 then
+                            lb.Text:SetTextColor(1.00, 1.00, 0.00, 1) -- Yellow
+                        elseif lvl > greyFloor then
+                            lb.Text:SetTextColor(0.25, 0.75, 0.25, 1) -- Green
+                        else
+                            lb.Text:SetTextColor(0.50, 0.50, 0.50, 1) -- Grey
+                        end
+                    end
+                else
+                    lb.Text:SetTextColor(1.00, 0.82, 0.00, 1) -- Friendly target: classic Blizzard gold
                 end
             else
                 local pal = AIO.Theme:Get()
@@ -1345,7 +1376,15 @@ function UF:Init()
     end)
     AIO:RegisterEvent("PLAYER_UPDATE_RESTING", function() updateByUnit("player") end)
     AIO:RegisterEvent("RAID_TARGET_UPDATE", function() UF:Refresh() end)
-    AIO:RegisterEvent("UNIT_LEVEL", function(_, unit) updateByUnit(unit) end)
+    AIO:RegisterEvent("UNIT_LEVEL", function(_, unit)
+        updateByUnit(unit)
+        if unit == "player" then updateByUnit("target") end
+    end)
+    AIO:RegisterEvent("PLAYER_LEVEL_UP", function()
+        updateByUnit("player")
+        updateByUnit("target")
+    end)
+    AIO:RegisterEvent("UNIT_FACTION", function(_, unit) updateByUnit(unit) end)
     AIO:RegisterEvent("UNIT_NAME_UPDATE", function(_, unit) updateByUnit(unit) end)
 
     -- Classic NES White Hit-Flash, Pixel Portrait Shake & Target Sword Slash on Damage (Secret-Safe!)
